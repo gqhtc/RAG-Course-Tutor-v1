@@ -3,92 +3,154 @@ import streamlit as st
 import pandas as pd
 import datetime
 import os
-import fitz
 import requests
 import json
+import re
 
-# ================= 配置区 =================
-# ⚠️ 这里必须纯英文、无空格！不要带中文！
-API_KEY ="sk-你的API_KEY填在这里"
+# ================= 1. 配置区 =================
+API_KEY = "请输入你的API"
 API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-# ==========================================
 
-st.set_page_config(page_title="RAG 导学系统", page_icon="📚", layout="wide")
-st.title("📚 基于 RAG 的智能课程导学系统")
-st.markdown("**当前测试：上传你的PDF，让 AI 根据 PDF 内容回答！**")
+# 👇 加上这一行，让全网都可以用这个请求头
+headers = {
+    "Authorization": f"Bearer {API_KEY.strip()}",
+    "Content-Type": "application/json; charset=utf-8"
+}
 
-uploaded_file = st.file_uploader("第一步：请上传你的课程 PDF 资料", type=["pdf"])
-pdf_text = ""
+st.set_page_config(page_title="机器视觉导学", page_icon="👁️", layout="wide")
+st.title("👁️ 《机器视觉》多智能体协同导学系统")
 
-if uploaded_file is not None:
-    with st.spinner("正在读取 PDF 资料，请稍候..."):
-        try:
-            with open("temp.pdf", "wb") as f:
-                f.write(uploaded_file.getbuffer())
-            doc = fitz.open("temp.pdf")
-            for page in doc:
-                pdf_text += page.get_text()
-            doc.close()
+# ================= 2. 自动读取本地知识库 =================
+if "chunks" not in st.session_state:
+    st.session_state.chunks = []
 
-            # 彻底清洗非标准字符
-            pdf_text = pdf_text.encode("utf-8", "ignore").decode("utf-8")
-            st.success(f"✅ 资料读取成功！共提取了 {len(pdf_text)} 个字符。")
-        except Exception as e:
-            st.error(f"读取 PDF 失败，报错：{e}")
+if not st.session_state.chunks:
+    with st.spinner("正在自动加载本地知识库..."):
+        folder_path = "knowledge_base"
+        all_text = ""
 
-user_input = st.text_input("第二步：输入你的问题", placeholder="例：根据这份资料，什么是Canny边缘检测？")
+        if os.path.exists(folder_path):
+            for filename in os.listdir(folder_path):
+                if filename.endswith((".md", ".txt")):
+                    with open(os.path.join(folder_path, filename), "r", encoding="utf-8") as f:
+                        all_text += f.read() + "\n"
 
-if st.button("一键生成回答（RAG 模式）", type="primary"):
-    if not pdf_text:
-        st.warning("⚠️ 请先在上方上传一份 PDF 资料哦！")
-    elif not user_input:
-        st.warning("⚠️ 请输入你想问的问题！")
-    else:
-        with st.spinner("智能体正在查阅资料并思考..."):
-            prompt = f"""你是一个严谨的助教。
-请严格根据我提供的【参考资料】来回答【用户问题】。
-如果参考资料中没有提及，请直接回答“资料中未提及”，绝对不要自己编造。
+            all_text = all_text.encode("utf-8", "ignore").decode("utf-8")
 
-【参考资料】：
-{pdf_text[:10000]}
-
-【用户问题】：
-{user_input}
-"""
-            try:
-                headers = {
-                    "Authorization": f"Bearer {API_KEY.strip()}",  # .strip() 去掉两边可能隐藏的空格
-                    "Content-Type": "application/json; charset=utf-8"
-                }
-                data = {
-                    "model": "glm-4-flash",
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0.1
-                }
-
-                # 🚨 终极修复：手动将数据转为 UTF-8 编码的 JSON 字符串，绕开一切编码 Bug
-                json_data = json.dumps(data, ensure_ascii=False).encode('utf-8')
-
-                response = requests.post(API_URL, headers=headers, data=json_data)
-
-                if response.status_code == 200:
-                    result = response.json()
-                    answer = result["choices"][0]["message"]["content"]
-
-                    st.success("✅ 查阅完毕，回答如下：")
-                    st.markdown(f"**回答：**\n\n{answer}")
-
-                    if not os.path.exists("rag_log.csv"):
-                        pd.DataFrame(columns=["时间", "提问", "回答"]).to_csv("rag_log.csv", index=False,
-                                                                              encoding='utf-8-sig')
-                    new_data = pd.DataFrame([{
-                        "时间": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                        "提问": user_input,
-                        "回答": answer[:50] + "..."
-                    }])
-                    new_data.to_csv("rag_log.csv", mode='a', header=False, index=False, encoding='utf-8-sig')
+            # 智能切块
+            sentences = re.split(r'(?<=[。！？\n])', all_text)
+            current_chunk = ""
+            for sentence in sentences:
+                sentence = sentence.strip()
+                if not sentence: continue
+                if len(current_chunk) + len(sentence) <= 600:
+                    current_chunk += sentence
                 else:
-                    st.error(f"调用失败，返回：{response.status_code} - {response.text}")
+                    if current_chunk: st.session_state.chunks.append(current_chunk)
+                    current_chunk = sentence
+            if current_chunk: st.session_state.chunks.append(current_chunk)
 
+            st.success(f"✅ 知识库加载成功！共读取了 {len(st.session_state.chunks)} 个知识块。")
+        else:
+            st.error("❌ 找不到 knowledge_base 文件夹，请检查！")
+# ================= 3. 多智能体协同区 =================
+st.markdown("---")
+st.header("🤖 智能体协同工作流")
+
+if "tutor_answer" not in st.session_state:
+    st.session_state.tutor_answer = ""
+if "exam_question" not in st.session_state:
+    st.session_state.exam_question = ""
+if "exam_answer_key" not in st.session_state:
+    st.session_state.exam_answer_key = ""
+
+user_input = st.text_input("1. 向主讲助教提问：", placeholder="例：什么是缺陷检测技术？")
+
+if st.button("启动协同：解答 + 出题", type="primary"):
+    if not st.session_state.chunks or not user_input:
+        st.warning("⚠️ 请确保知识库已加载，并输入了问题！")
+    else:
+        with st.spinner("Agent 1 (主讲助教) 正在检索并解答..."):
+            # 检索逻辑
+            relevant_chunks = []
+            for chunk in st.session_state.chunks:
+                if user_input in chunk or any(word in chunk for word in user_input.split()):
+                    relevant_chunks.append(chunk)
+                if len(relevant_chunks) >= 3: break
+            if not relevant_chunks: relevant_chunks = st.session_state.chunks[:2]
+            context = "\n\n".join(relevant_chunks)
+
+            # 智能体 1：主讲助教
+            prompt_tutor = f"你是一个助教。请根据资料回答学生问题。\n资料：{context}\n问题：{user_input}"
+            try:
+                data_tutor = {"model": "glm-4-flash", "messages": [{"role": "user", "content": prompt_tutor}],
+                              "temperature": 0.1}
+                response_tutor = requests.post(API_URL, headers=headers,
+                                               data=json.dumps(data_tutor, ensure_ascii=False).encode('utf-8'))
+
+                if response_tutor.status_code == 200:
+                    st.session_state.tutor_answer = response_tutor.json()["choices"][0]["message"]["content"]
+
+                    with st.spinner("Agent 2 (出题考官) 正在根据解答出题..."):
+                        # 智能体 2：出题考官（强制分离题目和答案）
+                        prompt_examiner = f"""你是一个考官。请出一道单选题（包含 A/B/C/D 选项）。
+请严格按以下格式输出，绝对不要把答案写在题目里：
+【题目】
+（这里只放题目和ABCD选项）
+【答案及解析】
+（这里放正确答案和解析）
+
+知识点：{st.session_state.tutor_answer}"""
+
+                        data_examiner = {"model": "glm-4-flash",
+                                         "messages": [{"role": "user", "content": prompt_examiner}], "temperature": 0.7}
+                        response_examiner = requests.post(API_URL, headers=headers,
+                                                          data=json.dumps(data_examiner, ensure_ascii=False).encode(
+                                                              'utf-8'))
+
+                        full_exam_text = response_examiner.json()["choices"][0]["message"]["content"]
+
+                        if "【答案及解析】" in full_exam_text:
+                            parts = full_exam_text.split("【答案及解析】")
+                            st.session_state.exam_question = parts[0].replace("【题目】", "").strip()
+                            st.session_state.exam_answer_key = parts[1].strip()
+                        else:
+                            st.session_state.exam_question = full_exam_text
+                            st.session_state.exam_answer_key = "见题目末尾"
             except Exception as e:
-                st.error(f"运行报错：{e}")
+                st.error(f"报错：{e}")
+
+# 展示智能体 1 的结果
+if st.session_state.tutor_answer:
+    st.success("🧑‍🏫 智能体 1 (主讲助教) 回答：")
+    st.info(st.session_state.tutor_answer)
+
+# 展示智能体 2 的结果（已经藏起答案了）
+if st.session_state.exam_question:
+    st.warning("🧑‍💻 智能体 2 (出题考官) 随堂测验：")
+    st.write(st.session_state.exam_question)
+
+    student_answer = st.text_area("✍️ 你的答案（输入选项或解析）：")
+
+    if st.button("提交答案给评审专家"):
+        if student_answer:
+            with st.spinner("Agent 3 (批改专家) 正在评价你的答案..."):
+                # 智能体 3：批改专家
+                prompt_grader = f"""你是一个批改专家。请根据标准答案，评价学生的作答。
+如果答对了，给予鼓励；如果答错了，指出错误原因并给出复习建议。
+
+题目：{st.session_state.exam_question}
+标准答案：{st.session_state.exam_answer_key}
+学生作答：{student_answer}"""
+
+                data_grader = {"model": "glm-4-flash", "messages": [{"role": "user", "content": prompt_grader}],
+                               "temperature": 0.3}
+
+                try:
+                    response_grader = requests.post(API_URL, headers=headers,
+                                                    data=json.dumps(data_grader, ensure_ascii=False).encode('utf-8'))
+                    grader_feedback = response_grader.json()["choices"][0]["message"]["content"]
+                    st.error("🧑‍⚖️ 智能体 3 (批改专家) 评价：")
+                    st.write(grader_feedback)
+                except Exception as e:
+                    st.error("批改调用失败")
