@@ -8,9 +8,26 @@ import os
 import re
 
 import pandas as pd
-import plotly.express as px
 import requests
 import streamlit as st
+
+try:
+    import plotly.express as px
+
+    PX_OK = True
+except Exception:  # 缺少 plotly 时雷达图退化为本地条形图，其余功能不受影响
+    px = None
+    PX_OK = False
+
+try:
+    import cv2
+    import numpy as np
+
+    CV_OK = True
+except Exception:  # 缺少 OpenCV 时页面仍可运行，实验台给出提示
+    cv2 = None
+    np = None
+    CV_OK = False
 
 # ================= 1. 配置区 =================
 API_URL = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
@@ -49,7 +66,12 @@ html, body, .stApp, [class*="st-"] {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
-.stApp { background-color: #ffffff !important; color: #111111; }
+.stApp {
+    background-color: #ffffff !important;
+    color: #111111;
+    line-height: 1.7;
+    letter-spacing: 0.01em;
+}
 [data-testid="stAppViewContainer"] { background-color: #ffffff; }
 [data-testid="stMain"] { background-color: #ffffff; }
 
@@ -146,11 +168,12 @@ header[data-testid="stHeader"],
     background: #efefef !important;
     color: #111111 !important;
 }
-/* 当前会话高亮 */
+/* 当前会话 / 新建对话高亮：白底浅灰边，明确可点 */
 [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
     background: #ededed !important;
     color: #111111 !important;
     font-weight: 600 !important;
+    border: 1px solid #e0e0e0 !important;
 }
 [data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p {
     color: #111111 !important;
@@ -256,25 +279,28 @@ header[data-testid="stHeader"],
     color: #e0e0e0 !important;
 }
 
-/* ---------- 幽灵按钮（全局：无背景、无边框） ---------- */
+/* ---------- 按钮：白底 + 极淡边框，明确可点击 ---------- */
 .stButton > button,
 .stFormSubmitButton > button,
 [data-testid^="stBaseButton"] {
-    background: transparent !important;
-    background-color: transparent !important;
-    border: none !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    border: 1px solid #dcdcdc !important;
     box-shadow: none !important;
-    color: #3d3d3d !important;
+    color: #1a1a1a !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
     padding: 0.5rem 1.05rem !important;
     border-radius: 8px !important;
-    transition: background .16s ease, color .16s ease !important;
+    min-height: 38px;
+    line-height: 1.5 !important;
+    transition: background .16s ease, border-color .16s ease, color .16s ease !important;
 }
 .stButton > button:hover,
 .stFormSubmitButton > button:hover,
 [data-testid^="stBaseButton"]:hover {
-    background: #f5f5f5 !important;
+    background: #f7f7f7 !important;
+    border-color: #cfcfcf !important;
     color: #111111 !important;
 }
 .stButton > button:focus,
@@ -282,6 +308,29 @@ header[data-testid="stHeader"],
 [data-testid^="stBaseButton"]:focus {
     box-shadow: none !important;
     outline: none !important;
+    border-color: #bdbdbd !important;
+}
+/* 主按钮：同样保持白底，用蓝色边框与文字区分层级 */
+.stButton > button[data-testid="stBaseButton-primary"],
+.stFormSubmitButton > button[data-testid="stBaseButton-primary"] {
+    background: #ffffff !important;
+    border-color: #0055ff !important;
+    color: #0055ff !important;
+    font-weight: 600 !important;
+}
+.stButton > button[data-testid="stBaseButton-primary"]:hover,
+.stFormSubmitButton > button[data-testid="stBaseButton-primary"]:hover {
+    background: #f5f8ff !important;
+    border-color: #0055ff !important;
+    color: #0044d0 !important;
+}
+/* 按钮内文字跟随按钮颜色 */
+.stButton > button p,
+.stFormSubmitButton > button p,
+[data-testid^="stBaseButton"] p {
+    color: inherit !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.01em !important;
 }
 
 /* ---------- 顶部导航按钮：深色背景上的分段控制器 ---------- */
@@ -489,7 +538,26 @@ header[data-testid="stHeader"],
     color: #cfcfcf !important;
 }
 [data-testid="stChatInputSubmitButton"] svg { color: inherit !important; }
-[data-testid="stBottom"] { background: transparent !important; }
+[data-testid="stBottom"] {
+    background: #ffffff !important;
+    border-top: 1px solid #f5f5f5 !important;
+}
+
+/* 对话记录区：独立内滚动，避免整页无限拉长 */
+.st-key-thread {
+    max-height: calc(100vh - 320px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    padding: 4px 8px 4px 2px !important;
+    scrollbar-width: thin;
+    scrollbar-color: #e4e4e4 transparent;
+}
+.st-key-thread::-webkit-scrollbar { width: 6px; }
+.st-key-thread::-webkit-scrollbar-thumb {
+    background: #e4e4e4;
+    border-radius: 3px;
+}
+.st-key-thread::-webkit-scrollbar-track { background: transparent; }
 
 .quick-row {
     display: flex;
@@ -553,13 +621,16 @@ header[data-testid="stHeader"],
     font-size: 17px;
     font-weight: 600;
     color: #1a1a1a !important;
-    letter-spacing: -0.01em;
-    margin: 0 0 4px 0;
+    letter-spacing: 0;
+    line-height: 1.55;
+    margin: 0 0 6px 0;
 }
 .list-sub {
     font-size: 12.5px;
     color: #666666 !important;
-    margin-bottom: 4px;
+    line-height: 1.8;
+    letter-spacing: 0.012em;
+    margin-bottom: 6px;
 }
 
 /* ---------- 待办任务卡片 ---------- */
@@ -569,7 +640,7 @@ header[data-testid="stHeader"],
     border: 1px solid #eaeaea !important;
     border-radius: 12px !important;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02) !important;
-    padding: 26px 26px 30px 26px !important;
+    padding: 30px 30px 34px 30px !important;
 }
 .st-key-taskcard [data-testid="stExpander"] {
     border-top: 1px solid #f2f2f2 !important;
@@ -640,25 +711,28 @@ header[data-testid="stHeader"],
     display: flex;
     align-items: baseline;
     gap: 10px;
-    margin: 40px 0 10px 0;
+    margin: 46px 0 9px 0;
 }
 .section-index {
     font-size: 11.5px;
     font-weight: 600;
     color: #c7c7c7;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
 }
 .section-name {
     font-size: 16px;
     font-weight: 600;
     color: #111111;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
+    line-height: 1.5;
 }
 .section-desc {
     font-size: 13px;
     color: #666666;
-    line-height: 1.7;
-    margin: 0 0 16px 0;
+    line-height: 1.9;
+    letter-spacing: 0.012em;
+    margin: 0 0 20px 0;
 }
 .hairline {
     border: none !important;
@@ -701,17 +775,21 @@ header[data-testid="stHeader"],
 }
 
 /* ---------- 正文排版 ---------- */
-[data-testid="stMarkdownContainer"] { font-size: 14px; color: #232323; }
-[data-testid="stMarkdownContainer"] p { font-size: 14px; line-height: 1.8; }
+[data-testid="stMarkdownContainer"] { font-size: 14px; color: #232323; line-height: 1.85; }
+[data-testid="stMarkdownContainer"] p {
+    font-size: 14px;
+    line-height: 1.85;
+    letter-spacing: 0.012em;
+}
 /* 按钮文字：不套用正文深色，改为继承按钮自身颜色，避免浅色文字被覆盖成深灰 */
 [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"],
 [data-testid^="stBaseButton"] p,
 [data-testid="stChatInputSubmitButton"] [data-testid="stMarkdownContainer"] {
     color: inherit !important;
 }
-[data-testid="stMarkdownContainer"] h1 { font-size: 19px; font-weight: 600; color: #111111; }
-[data-testid="stMarkdownContainer"] h2 { font-size: 17px; font-weight: 600; color: #111111; }
-[data-testid="stMarkdownContainer"] h3 { font-size: 15px; font-weight: 600; color: #111111; }
+[data-testid="stMarkdownContainer"] h1 { font-size: 19px; font-weight: 600; color: #111111; line-height: 1.6; letter-spacing: 0.01em; }
+[data-testid="stMarkdownContainer"] h2 { font-size: 17px; font-weight: 600; color: #111111; line-height: 1.6; letter-spacing: 0.01em; }
+[data-testid="stMarkdownContainer"] h3 { font-size: 15px; font-weight: 600; color: #111111; line-height: 1.65; letter-spacing: 0.01em; margin: 26px 0 10px 0; }
 [data-testid="stMarkdownContainer"] code {
     background: #f5f6f7;
     color: #0055ff;
@@ -787,6 +865,371 @@ hr {
 [data-testid="stAlert"] svg { color: #666666 !important; }
 [data-testid="stSpinner"] p { font-size: 13px !important; color: #666666 !important; }
 
+/* ---------- 五步导学步骤指示条 ---------- */
+.stagebar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 2px 0 6px 0;
+}
+.stage-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #b0b0b0;
+    background: #fafafa;
+    border: 1px solid #f0f0f0;
+    border-radius: 999px;
+    padding: 5px 11px;
+    letter-spacing: 0.01em;
+}
+.stage-item .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #d8d8d8;
+    flex: 0 0 auto;
+}
+.stage-item.done {
+    color: #4a4a4a;
+    background: #f5f7fb;
+    border-color: #e6ebf3;
+}
+.stage-item.done .dot { background: #9db4e0; }
+.stage-item.active {
+    color: #0055ff;
+    background: #eef4ff;
+    border-color: #d6e4ff;
+    font-weight: 600;
+}
+.stage-item.active .dot {
+    background: #0055ff;
+    box-shadow: 0 0 0 3px rgba(0, 85, 255, 0.12);
+}
+.stage-arrow {
+    font-size: 11px;
+    color: #dcdcdc;
+    line-height: 1;
+}
+.stage-caption {
+    text-align: center;
+    font-size: 11.5px;
+    color: #a5a5a5;
+    margin: 0 0 14px 0;
+}
+
+/* ---------- 图像实验台 ---------- */
+.st-key-lab {
+    max-width: 760px !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+}
+.st-key-algoseg {
+    width: fit-content !important;
+    margin: 2px auto 12px auto !important;
+    padding: 4px !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 2px !important;
+    background: #f1f1f1 !important;
+    border-radius: 8px !important;
+}
+.st-key-algoseg > div {
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+}
+.st-key-algoseg .stButton > button,
+.st-key-algoseg [data-testid^="stBaseButton"] {
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: #666666 !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    padding: 6px 14px !important;
+    border-radius: 6px !important;
+    min-height: 0 !important;
+    line-height: 1.5 !important;
+    transition: background .16s ease, color .16s ease !important;
+}
+.st-key-algoseg [data-testid^="stBaseButton"] p,
+.st-key-algoseg [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] {
+    color: #666666 !important;
+    font-weight: 500 !important;
+}
+.st-key-algoseg [data-testid^="stBaseButton"]:hover {
+    background: rgba(0, 0, 0, 0.04) !important;
+}
+.st-key-algoseg [data-testid^="stBaseButton"]:hover p { color: #111111 !important; }
+.st-key-algoseg button[data-testid="stBaseButton-primary"] {
+    background: #ffffff !important;
+    color: #111111 !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+.st-key-algoseg button[data-testid="stBaseButton-primary"] p,
+.st-key-algoseg button[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] {
+    color: #111111 !important;
+    font-weight: 600 !important;
+}
+.lab-cap {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #8a8a8a;
+    letter-spacing: 0.02em;
+    margin: 4px 0 8px 2px;
+}
+.stImage img {
+    border-radius: 10px;
+    border: 1px solid #ececec;
+}
+.lab-block-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1a1a1a;
+    letter-spacing: -0.01em;
+    margin: 26px 0 10px 0;
+}
+.lab-steps {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.lab-steps > .stage-arrow { align-self: center; }
+.lab-step {
+    flex: 1 1 120px;
+    background: #fafafa;
+    border: 1px solid #efefef;
+    border-radius: 10px;
+    padding: 10px 12px 12px 12px;
+}
+.lab-step-no {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #bcbcbc;
+    letter-spacing: 0.06em;
+}
+.lab-step-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-top: 4px;
+}
+.lab-step-desc {
+    font-size: 11.5px;
+    color: #7a7a7a;
+    line-height: 1.62;
+    margin-top: 4px;
+}
+.lab-principle {
+    background: #fafafa;
+    border: 1px solid #efefef;
+    border-radius: 12px;
+    padding: 16px 18px;
+    font-size: 13px;
+    color: #3d3d3d !important;
+    line-height: 1.85;
+}
+[data-testid="stFileUploader"] { width: 100% !important; }
+
+/* 上传区说明文案（由 Python 渲染，真实 DOM，不依赖伪元素） */
+.lab-upload-hint {
+    font-size: 13px;
+    font-weight: 500;
+    color: #1a1a1a;
+    line-height: 1.7;
+    letter-spacing: 0.01em;
+    margin: 2px 0 10px 2px;
+}
+.lab-upload-hint span {
+    font-weight: 400;
+    color: #9a9a9a;
+}
+.lab-file {
+    font-size: 12.5px;
+    color: #4a4a4a;
+    line-height: 1.7;
+    letter-spacing: 0.01em;
+    margin: 8px 0 0 2px;
+}
+
+/* 还原成一个干净的虚线拖拽框：先重置容器 */
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploaderDropzone"] {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    min-height: 104px !important;
+    padding: 20px !important;
+    background: #ffffff !important;
+    border: 1px dashed #d6d6d6 !important;
+    border-radius: 12px !important;
+    cursor: pointer !important;
+    transition: border-color .18s ease, background .18s ease;
+}
+[data-testid="stFileUploader"] section:hover,
+[data-testid="stFileUploaderDropzone"]:hover {
+    border-color: #0055ff !important;
+    background: #fbfcff !important;
+}
+/* 原生按钮（图标字体缺失会露出 upload 字样）、说明文字、文件条、拖拽遮罩全部移除 */
+[data-testid="stFileUploader"] label,
+[data-testid="stFileUploader"] button,
+[data-testid="stFileUploader"] section div,
+[data-testid="stFileUploader"] section span,
+[data-testid="stFileUploader"] section svg,
+[data-testid="stFileUploaderDropzone"] button,
+[data-testid="stFileUploaderDropzoneInstructions"] {
+    display: none !important;
+}
+/* 用纯 CSS 画一个“＋”图标，不依赖任何图标字体 */
+[data-testid="stFileUploader"] section::before {
+    content: "";
+    display: block !important;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 4px;
+    border-radius: 50%;
+    background-color: #f4f4f5;
+    background-image: linear-gradient(#c4c4c4, #c4c4c4), linear-gradient(#c4c4c4, #c4c4c4);
+    background-size: 12px 2px, 2px 12px;
+    background-position: center center, center center;
+    background-repeat: no-repeat;
+}
+[data-testid="stSlider"] label p {
+    font-size: 12.5px !important;
+    color: #666666 !important;
+    font-weight: 500 !important;
+}
+[data-testid="stSlider"] [data-testid="stTickBarMin"],
+[data-testid="stSlider"] [data-testid="stTickBarMax"] {
+    color: #a8a8a8 !important;
+    font-size: 10.5px !important;
+}
+
+/* ---------- 教师端多维度统计 ---------- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin: 4px 0 18px 0;
+}
+.stat-card {
+    background: #ffffff;
+    border: 1px solid #f0f0f0;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    padding: 16px 18px 17px 18px;
+}
+.stat-label {
+    font-size: 11.5px;
+    color: #8a8a8a;
+    letter-spacing: 0.02em;
+}
+.stat-value {
+    font-size: 23px;
+    font-weight: 700;
+    color: #111111 !important;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    margin-top: 5px;
+}
+.stat-note {
+    font-size: 11px;
+    color: #a5a5a5;
+    margin-top: 3px;
+}
+.advice-card {
+    background: #ffffff;
+    border: 1px solid #f0f0f0;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    padding: 20px 22px 18px 22px;
+    margin-bottom: 14px;
+}
+.advice-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #111111 !important;
+    letter-spacing: -0.01em;
+}
+.advice-meta {
+    font-size: 12px;
+    color: #7a7a7a !important;
+    margin: 4px 0 10px 0;
+}
+.advice-list {
+    margin: 10px 0 0 0;
+    padding-left: 18px;
+}
+.advice-list li {
+    font-size: 12.5px;
+    color: #3d3d3d !important;
+    line-height: 1.85;
+    margin-bottom: 3px;
+}
+.tag {
+    display: inline-block;
+    font-size: 11.5px;
+    color: #8a4b00 !important;
+    background: #fdf7ec;
+    border: 1px solid #f0e4cd;
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin: 0 6px 0 0;
+}
+.tag-ok {
+    color: #1f5130 !important;
+    background: #f5faf6;
+    border-color: #e0efe4;
+}
+
+/* ---------- 掌握度条形图（plotly 缺失时的本地兜底） ---------- */
+.score-list {
+    max-width: 720px;
+    margin: 4px 0 20px 0;
+}
+.score-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 11px;
+}
+.score-name {
+    flex: 0 0 88px;
+    font-size: 12.5px;
+    color: #4a4a4a;
+    text-align: right;
+}
+.score-bar {
+    flex: 1;
+    height: 8px;
+    background: #f2f2f2;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.score-bar span {
+    display: block;
+    height: 100%;
+    background: #0055ff;
+    border-radius: 999px;
+}
+.score-val {
+    flex: 0 0 34px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666666;
+}
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 768px) {
     .block-container,
@@ -798,6 +1241,29 @@ hr {
     .topnav-sub, .topnav-sep { display: none; }
     .hero { padding: 84px 0 26px 0; }
     .hero-title { font-size: 23px; }
+}
+/* ---------- 按钮可见边界（最终覆盖，防止被其它规则撤销） ---------- */
+.stButton > button,
+.stFormSubmitButton > button,
+button[data-testid^="stBaseButton"] {
+    border: 1px solid #dcdcdc !important;
+    background-color: #ffffff !important;
+    border-radius: 8px !important;
+    color: #1a1a1a !important;
+    box-shadow: none !important;
+}
+.stButton > button:hover,
+.stFormSubmitButton > button:hover,
+button[data-testid^="stBaseButton"]:hover {
+    background-color: #f7f7f7 !important;
+    border-color: #cfcfcf !important;
+}
+/* 侧边栏“新建对话”与当前会话：浅灰底 + 淡灰边框，优先于全局主按钮样式 */
+.st-key-sb_new [data-testid^="stBaseButton"],
+[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+    border: 1px solid #e0e0e0 !important;
+    background-color: #ededed !important;
+    color: #111111 !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -859,26 +1325,342 @@ def section_head(index: str, name: str, desc: str) -> None:
     )
 
 
-@st.dialog("使用说明", width="medium")
+# ================= 3.5 日志、导学策略与算法资料 =================
+LOG_FILE = "student_records.csv"
+LOG_COLUMNS = ["时间", "学号", "姓名", "交互类型", "提问/主题", "回答摘要", "评测结果"]
+
+
+def ensure_log_schema() -> None:
+    """统一日志字段，兼容旧版 学生ID 列，避免追加写时错列。"""
+    if not os.path.exists(LOG_FILE):
+        pd.DataFrame(columns=LOG_COLUMNS).to_csv(LOG_FILE, index=False, encoding="utf-8-sig")
+        return
+    try:
+        df = pd.read_csv(LOG_FILE, on_bad_lines="skip")
+    except Exception:
+        return
+    if "学生ID" in df.columns and "学号" not in df.columns:
+        df = df.rename(columns={"学生ID": "学号"})
+    if "姓名" not in df.columns:
+        df["姓名"] = ""
+    changed = list(df.columns) != LOG_COLUMNS
+    df = df.reindex(columns=LOG_COLUMNS)
+    if changed:
+        try:
+            df.to_csv(LOG_FILE, index=False, encoding="utf-8-sig")
+        except Exception:
+            pass
+
+
+def log_record(kind: str, topic: str, summary: str, result: str) -> None:
+    """统一写入学习日志，字段固定，便于教师端统计。"""
+    sid = st.session_state.get("student_id", "")
+    if not sid:
+        return
+    row = {
+        "时间": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "学号": sid,
+        "姓名": st.session_state.get("student_name", ""),
+        "交互类型": kind,
+        "提问/主题": str(topic or "")[:120],
+        "回答摘要": str(summary or "")[:80],
+        "评测结果": result,
+    }
+    try:
+        pd.DataFrame([row], columns=LOG_COLUMNS).to_csv(
+            LOG_FILE, mode="a", header=False, index=False, encoding="utf-8-sig"
+        )
+    except Exception:
+        pass
+
+
+def api_chat(prompt: str, temperature: float = 0.4, timeout: int = 45):
+    """统一的大模型调用，失败或无 Key 时返回 None，由调用方使用本地兜底。"""
+    if not API_KEY:
+        return None
+    data = {
+        "model": "glm-4-flash",
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": temperature,
+    }
+    try:
+        res = requests.post(
+            API_URL,
+            headers=headers,
+            data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
+            timeout=timeout,
+        )
+        res.raise_for_status()
+        return str(res.json()["choices"][0]["message"]["content"]).strip()
+    except Exception:
+        return None
+
+
+# 知识点关键词规则：先匹配到的优先
+TOPIC_RULES = [
+    ("边缘提取", ["canny", "边缘", "梯度", "sobel", "非极大", "双阈值", "轮廓"]),
+    ("滤波去噪", ["高斯", "滤波", "噪声", "模糊", "平滑", "卷积核"]),
+    ("阈值分割", ["阈值", "二值", "分割", "otsu", "自适应"]),
+    ("缺陷检测", ["缺陷", "瑕疵", "划痕", "检测", "连通域", "形态学"]),
+    ("三维重构", ["三维", "重建", "标定", "点云", "相机", "极线"]),
+    ("图像基础", ["像素", "灰度", "通道", "色彩", "直方图", "rgb", "hsv", "分辨率"]),
+]
+
+TOPIC_NOTES = {
+    "图像基础": "像素表示、彩色通道与灰度转换等图像表示基础",
+    "滤波去噪": "空域滤波：均值、高斯、中值滤波与核大小对结果的影响",
+    "边缘提取": "梯度计算、Sobel 算子、非极大值抑制与 Canny 双阈值滞后",
+    "阈值分割": "全局阈值、Otsu 自动阈值与二值化后处理",
+    "缺陷检测": "阈值分割、形态学处理、连通域分析与特征判别",
+    "三维重构": "相机标定、针孔模型、极线约束与点云重建",
+}
+
+TOPIC_TERMS = {name: keys for name, keys in TOPIC_RULES}
+
+
+def locate_topic(text: str, default: str = "图像基础") -> str:
+    """用课程关键词把学生问题定位到知识点。"""
+    low = str(text or "").lower()
+    for name, keys in TOPIC_RULES:
+        if any(k.lower() in low for k in keys):
+            return name
+    return default
+
+
+def diagnose_question(question: str):
+    """本地认知诊断：根据提问方式判断卡点类型。"""
+    q = str(question or "").strip()
+    if any(k in q for k in ("为什么", "原因", "原理", "本质")):
+        label = "原理型疑问"
+        text = "你在追问机制，说明已经知道“怎么做”，卡点在于“为什么这样做”。本轮从原理层面切入。"
+    elif any(k in q for k in ("区别", "对比", "哪个好", "怎么选", "适用")):
+        label = "辨析型疑问"
+        text = "你在比较相近算法的差异，这属于容易混淆的环节。本轮重点建立适用场景的边界。"
+    elif any(k in q for k in ("怎么", "如何", "步骤", "实现", "代码", "参数")):
+        label = "操作型疑问"
+        text = "你关注具体实现，目标清晰。本轮先拆清流程，再让你自己补全关键参数。"
+    else:
+        label = "概念型疑问"
+        text = "你的问题偏向概念理解，本轮先确认定义，再过渡到应用场景。"
+    if len(q) <= 6:
+        text += " 问题描述较短，建议补充你已尝试过的思路，诊断会更准确。"
+    return label, text
+
+
+def local_guide(topic: str, question: str) -> str:
+    """无 API Key 时的本地引导问题。"""
+    note = TOPIC_NOTES.get(topic, TOPIC_NOTES["图像基础"])
+    return (
+        f"先不急着看结论。在「{topic}」这条主线上，关键是理解{note}。\n\n"
+        "请结合你观察到的现象想一想：如果只改变其中一个参数，你预期结果会往哪个方向变化？为什么？"
+    )
+
+
+def judge_local(topic: str, answer: str):
+    """本地理解验证：回答是否覆盖该知识点的核心术语。"""
+    text = str(answer or "").strip()
+    keys = TOPIC_TERMS.get(topic, [])
+    hits = [k for k in keys if k.lower() in text.lower()]
+    if len(text) >= 12 and (hits or len(text) >= 30):
+        detail = "、".join(hits[:3]) if hits else "较完整的过程描述"
+        return True, f"你的回答抓住了「{topic}」的关键线索（{detail}），说明主要机制已经理解。"
+    return (
+        False,
+        f"回答还比较笼统，没有出现「{topic}」的核心概念，说明关键步骤尚未串起来。",
+    )
+
+
+STAGES = ["知识定位", "认知诊断", "递进提问", "理解验证", "反馈补救"]
+
+
+def render_stagebar(stage: int) -> None:
+    """极简五步指示条：stage=6 表示本轮完成。"""
+    if stage <= 0:
+        return
+    items = []
+    for i, name in enumerate(STAGES, start=1):
+        if stage >= 6 or i < stage:
+            cls = "stage-item done"
+        elif i == stage:
+            cls = "stage-item active"
+        else:
+            cls = "stage-item"
+        items.append(f'<span class="{cls}"><span class="dot"></span>{name}</span>')
+        if i < len(STAGES):
+            items.append('<span class="stage-arrow">›</span>')
+    caption = "本轮导学已完成" if stage >= 6 else f"第 {stage} 步 / 共 5 步"
+    st.markdown(
+        f'<div class="stagebar">{"".join(items)}</div>'
+        f'<div class="stage-caption">{caption}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+ALGO_ORDER = ["灰度化", "高斯滤波", "Canny 边缘检测", "阈值分割"]
+
+ALGO_INFO = {
+    "灰度化": {
+        "steps": [
+            ("01", "读取彩色图像", "得到 B、G、R 三个通道"),
+            ("02", "通道加权求和", "Y = 0.299R + 0.587G + 0.114B"),
+            ("03", "输出单通道图", "每个像素只保留亮度"),
+        ],
+        "principle": "灰度化把三通道颜色压缩成一维亮度。人眼对亮度最敏感，边缘与阈值任务并不需要颜色信息，先转灰度可以减少计算量，也避免颜色差异干扰判断。",
+    },
+    "高斯滤波": {
+        "steps": [
+            ("01", "确定核大小", "如 5×5，核必须为奇数"),
+            ("02", "生成高斯权重", "中心权重最大，向外按距离衰减"),
+            ("03", "邻域加权平均", "抑制噪声，同时保留主要结构"),
+        ],
+        "principle": "高斯滤波用一个“中间重、四周轻”的权重窗口对邻域像素加权平均。噪声是随机的高频跳变，被邻域平滑后幅度变小；核越大平滑越强，但边缘也会变糊，所以要在去噪和保边之间取平衡。",
+    },
+    "Canny 边缘检测": {
+        "steps": [
+            ("01", "灰度化", "去除颜色干扰"),
+            ("02", "高斯滤波", "抑制噪声，避免伪边缘"),
+            ("03", "计算梯度", "Sobel 求幅值与方向"),
+            ("04", "非极大值抑制", "只保留梯度方向上的局部最大"),
+            ("05", "双阈值滞后", "弱边缘连接强边缘才保留"),
+        ],
+        "principle": "Canny 追求“又细又准”。先平滑去噪，再用梯度找到灰度变化最快的位置；非极大值抑制把粗边缘细化到一个像素宽；最后用高低双阈值区分确定边缘与候选边缘，避免噪声造成断裂或虚假轮廓。",
+    },
+    "阈值分割": {
+        "steps": [
+            ("01", "灰度化", "把彩色图转为亮度图"),
+            ("02", "设定阈值 T", "如 127，或由 Otsu 自动计算"),
+            ("03", "逐像素二值化", "大于 T 取 255，否则取 0"),
+        ],
+        "principle": "阈值分割假设目标与背景在亮度上有明显差异。选定阈值后，每个像素只做一次比较，就能把图像分成前景和背景两类。阈值偏低会把背景误判为目标，偏高则会漏掉暗目标，所以阈值直接决定分割质量。",
+    },
+}
+
+
+def render_algo_info(algo: str) -> None:
+    """渲染算法流程图卡片与本地原理说明。"""
+    info = ALGO_INFO[algo]
+    steps_html = '<span class="stage-arrow">›</span>'.join(
+        f'<div class="lab-step"><div class="lab-step-no">{no}</div>'
+        f'<div class="lab-step-name">{name}</div>'
+        f'<div class="lab-step-desc">{desc}</div></div>'
+        for no, name, desc in info["steps"]
+    )
+    st.markdown(
+        f'<div class="lab-block-title">算法流程图</div>'
+        f'<div class="lab-steps">{steps_html}</div>'
+        f'<div class="lab-block-title">通俗原理</div>'
+        f'<div class="lab-principle">{info["principle"]}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def weak_points(frame: pd.DataFrame) -> list:
+    """从失败的测验/验证记录中统计薄弱知识点。"""
+    bad = frame[frame["评测结果"].isin(["错误", "未通过"])]
+    counts = {}
+    for text in bad["提问/主题"].fillna("").astype(str):
+        kp = locate_topic(text, default="")
+        if kp:
+            counts[kp] = counts.get(kp, 0) + 1
+    return [k for k, _ in sorted(counts.items(), key=lambda item: -item[1])][:2]
+
+
+def build_advice(asks: int, exps: int, accuracy, weak: list) -> list:
+    """规则化生成个性化学习建议，不依赖大模型即可稳定输出。"""
+    tips = []
+    if exps == 0:
+        tips.append("还没有使用「图像实验」：建议上传一张工件图，依次运行灰度化、高斯滤波、Canny 与阈值分割，直观感受参数对结果的影响。")
+    elif exps < 3:
+        tips.append(f"实验操作 {exps} 次，仍偏少：建议固定一张图，每次只改变一个参数（如 Canny 双阈值），记录边缘变化。")
+    else:
+        tips.append(f"实验操作 {exps} 次，动手充分：可以尝试先预测参数改变后的结果，再用实验验证判断。")
+
+    if asks == 0:
+        tips.append("尚无主动提问记录：遇到看不懂的步骤时，先用自己的话描述卡点，再向学伴提问。")
+    elif asks < 3:
+        tips.append(f"提问 {asks} 次：可以围绕“为什么这样做”继续追问，而不只是“怎么做”。")
+    else:
+        tips.append(f"提问 {asks} 次，学习主动性强：建议把多次追问串成问题链，形成完整知识结构。")
+
+    if accuracy is None:
+        tips.append("还没有测验或理解验证记录：完成一次随堂任务，让系统给出针对性的即时反馈。")
+    elif accuracy < 60:
+        tips.append(f"测验正确率 {accuracy}%：先回到基础概念与流程步骤，逐条对照实验现象再作答。")
+    elif accuracy < 80:
+        tips.append(f"测验正确率 {accuracy}%：整体理解到位，注意区分相近算法的适用场景与参数含义。")
+    else:
+        tips.append(f"测验正确率 {accuracy}%，掌握较稳：可以挑战综合题，把多个算法串成完整检测流程。")
+
+    if weak:
+        tips.append("薄弱知识点：" + "、".join(weak) + "。建议在「图像实验」中对照该知识点的流程图逐步复盘。")
+    return tips
+
+
+@st.dialog("使用说明", width="large")
 def show_help_dialog() -> None:
     st.markdown("""
-### 学生端使用指南
+### 一、核心功能简介
 
-1. **登录**：在首屏填写学号与姓名，点击「开始对话」进入系统。
-2. **提问**：在输入框中描述你的问题，AI 学伴会先定位知识点，再用提问引导你思考，不会直接给出答案。
-3. **完成任务**：切换到「我的任务」，展开老师布置的题目，填写答案后提交，即可获得即时批改。
+本平台面向《机器视觉》课程，采用 **RAG 检索增强 + 多智能体协同** 的架构：
 
-### 教师端使用指南
+- **RAG 检索**：系统启动时会自动读取 `knowledge_base` 目录下的课程资料，切分为语义片段；提问时优先检索相关片段作为大模型的回答依据，避免凭空生成。
+- **多智能体协同**：学伴 Agent 负责启发式提问，诊断 Agent 负责判定卡点类型，验证 Agent 负责判断你的理解是否到位，教师 Agent 负责备课、出题与学情分析。
+- **启发式导学**：系统不会直接抛出标准答案，而是先定位你问的是哪个知识点、卡在哪一步，再顺着你的回答逐步追问，直到你自己讲清楚原理。
 
-1. **智能备课**：输入备课主题，系统会结合本地知识库生成教学目标、重难点、导入案例与课堂互动问题。
-2. **发布随堂任务**：输入任务要求，先让 AI 生成题目草稿，确认无误后一键发布给全班。
-3. **学情诊断**：在学习日志基础上生成班级知识点掌握度雷达图，用于定位薄弱环节。
+### 二、学生端操作指南
 
-### 温馨提示
+**1. 登录**
+首屏填写学号与姓名，点击「开始对话」进入系统。学号会作为学习日志的唯一标识，教师端的统计与建议都基于它，请如实填写。
 
-- 系统回答基于本地 RAG 知识库，请确保 `knowledge_base` 文件夹内已放置 `.md` 或 `.txt` 课程资料，否则检索结果会退化为通用回答。
-- 对话与作业记录会保存至 `student_records.csv`，请勿在多人共用环境中随意删除。
-- API Key 通过环境变量 `ZHIPU_API_KEY` 或 `.streamlit/secrets.toml` 读取，不会写入源码。
+**2. 体验五步认知闭环**
+每次提问后，学伴会按固定五步推进，页面顶部的步骤条会实时指示当前阶段：
+
+- **知识定位**：系统用课程关键词把你的问题归入图像基础、滤波去噪、边缘提取、阈值分割、缺陷检测或三维重构。
+- **认知诊断**：根据提问方式判断卡点类型（原理型、辨析型、操作型、概念型），并说明本轮从哪个层面切入。
+- **递进提问**：只给你一个由浅入深的问题，引导你结合课堂实验现象自己推导，不会直接给结论。
+- **理解验证**：你回答后，系统检查回答是否覆盖该知识点的核心术语，并结合大模型判定是否通过。
+- **反馈补救**：通过则要求你复述主线并解释「为什么这一步不能省略」；未通过则指出缺失的关键点，回到流程图复盘后重新作答。
+
+**3. 使用图像实验台**
+切换到「我的实验台」，上传 jpg / png 图片后：
+
+- 选择灰度化、高斯滤波、Canny 边缘检测或阈值分割；页面左为原图、右为处理结果。
+- 高斯滤波可拖动核大小滑块（奇数，越大越模糊）；Canny 可分别调低、高双阈值；阈值分割可调二值化阈值。
+- 下方会同步展示该算法的步骤流程卡片与通俗原理；点击「让 AI 结合当前参数解释」可让大模型针对你当前的参数生成补充说明，未配置 API Key 时自动使用本地讲解。
+- 点击「记录本次实验」会把算法、参数与图像尺寸写入学习日志，教师端即可看到你的操作次数。
+
+**4. 完成我的任务**
+切换到「我的任务」，展开老师布置的题目，在输入框写下答案或解题思路，点击「提交给老师」即可获得即时批改，批改结果同时写入学习日志。
+
+### 三、教师端操作指南
+
+**1. 登录**
+点击顶部「教师端」，输入工号与姓名进入工作台。登录后页面顶部会显示「欢迎您，XXX 老师」，右上角可退出登录。
+
+**2. 智能备课**
+在「智能备课」输入备课主题（如「缺陷检测」），系统会先检索本地教材片段，再生成教学目标、重难点、导入案例与课堂互动问题。
+
+**3. 发布随堂测验**
+在「布置随堂任务」输入主题与要求，先让 AI 生成题目草稿并核对，确认无误后点击「确认发布任务给全班」。任务会写入 `assignments.json`，学生端刷新后即可在「我的任务」中看到并作答。
+
+**4. 查看学情诊断报告**
+「多维度学情诊断」会汇总：学习记录数、参与学生数、提问次数、实验操作次数、测验正确率，以及最近的学习记录明细。
+
+- 点击「生成学情雷达图」，可按图像基础、边缘提取、缺陷检测、三维重构四个维度查看班级掌握度；大模型不可用时按通过/失败次数本地估算。未安装 plotly 时自动以条形图呈现。
+- 每位学生会生成一张个性化建议卡，列出提问次数、实验次数、测验正确率与薄弱知识点标签，并给出针对性的下一步建议。
+
+### 四、本地知识库配置
+
+1. 在项目根目录创建 `knowledge_base` 文件夹（若不存在）。
+2. 将课程讲义、教案、实验指导等资料以 `.md` 或 `.txt` 格式放入其中，建议按章节拆分为多个文件。
+3. 重启应用，系统会自动读取并按约 600 字切分为语义片段，用于 RAG 检索。
+4. 资料越贴近课堂讲授内容，学伴的引导问题与教师端教案就越精准；目录为空时系统会退化为通用回答。
+
+### 五、安全提示
+
+- API Key 只从环境变量 `ZHIPU_API_KEY` 或 `.streamlit/secrets.toml` 读取，不会出现在源码、日志或页面中。
+- `.streamlit/secrets.toml` 请加入 `.gitignore`，不要提交到公开仓库或随项目分发。
+- 学习日志 `student_records.csv` 与任务文件 `assignments.json` 保存在本地，含学生姓名与学号，请勿在多人共用环境中随意删除或外传。
 """)
 
 
@@ -895,6 +1677,7 @@ def new_session() -> str:
     st.session_state.sessions[sid] = []
     st.session_state.session_titles[sid] = "新对话"
     st.session_state.current_session = sid
+    st.session_state.agent_stage = 0
     return sid
 
 
@@ -909,10 +1692,7 @@ if "student_tab" not in st.session_state:
     st.session_state.student_tab = "chat"
 
 LOG_FILE = "student_records.csv"
-if not os.path.exists(LOG_FILE):
-    pd.DataFrame(columns=["时间", "学生ID", "交互类型", "提问/主题", "回答摘要", "评测结果"]).to_csv(
-        LOG_FILE, index=False, encoding="utf-8-sig"
-    )
+ensure_log_schema()
 
 # ================= 5. 自动读取本地知识库 =================
 if not st.session_state.chunks:
@@ -1000,14 +1780,17 @@ if st.session_state.view == "student":
 
     # ---------- 二级切换 ----------
     with st.container(key="subnav", horizontal=True):
-        if st.button("对话", key="tab_chat", type="primary" if st.session_state.student_tab == "chat" else "secondary"):
+        if st.button("对话答疑", key="tab_chat", type="primary" if st.session_state.student_tab == "chat" else "secondary"):
             st.session_state.student_tab = "chat"
+            st.rerun()
+        if st.button("我的实验台", key="tab_lab", type="primary" if st.session_state.student_tab == "lab" else "secondary"):
+            st.session_state.student_tab = "lab"
             st.rerun()
         if st.button("我的任务", key="tab_tasks", type="primary" if st.session_state.student_tab == "tasks" else "secondary"):
             st.session_state.student_tab = "tasks"
             st.rerun()
 
-    # ---------- 对话 ----------
+    # ---------- 对话（五步递进式导学 Agent） ----------
     if st.session_state.student_tab == "chat":
         sid = st.session_state.current_session
         msgs = st.session_state.sessions[sid]
@@ -1018,6 +1801,8 @@ if st.session_state.view == "student":
             if not msgs:
                 quick_hints()
 
+        agent_stage = st.session_state.get("agent_stage", 0)
+
         if user_input:
             is_first = len(msgs) == 0
             msgs.append({"role": "user", "content": user_input})
@@ -1025,55 +1810,250 @@ if st.session_state.view == "student":
                 title = user_input[:10] + ("…" if len(user_input) > 10 else "")
                 st.session_state.session_titles[sid] = title
 
-            with st.spinner("学伴正在检索知识库..."):
-                # RAG 检索
-                relevant_chunks = [chunk for chunk in st.session_state.chunks if user_input in chunk][:2]
-                if not relevant_chunks:
-                    relevant_chunks = st.session_state.chunks[:2]
-                context = "\n\n".join(
-                    [f"【资料块{i + 1}】：{chunk}" for i, chunk in enumerate(relevant_chunks)]
-                )
+            verifying = agent_stage in (4, 5)
 
-                prompt = f"""你是一个引导型AI学伴。请严格根据【参考资料】回答，但【绝对不要直接给出完整答案】。
-    请先指出相关知识点在哪，然后反问学生一个问题引导思考。
-    在回答时，必须使用引用标记，标明信息来源于哪一块。例如：“根据【资料块1】所述……”
+            if verifying:
+                # 第 4 步：理解验证
+                with st.spinner("学伴正在验证你的理解..."):
+                    topic_now = st.session_state.get("agent_topic") or locate_topic(user_input)
+                    passed, feedback = judge_local(topic_now, user_input)
 
-    【参考资料】：{context}
-    【学生提问】：{user_input}"""
+                    if API_KEY:
+                        judge = api_chat(
+                            "你是《机器视觉》课程助教，请判定学生对知识点的理解是否到位。\n"
+                            f"【知识点】{topic_now}：{TOPIC_NOTES.get(topic_now, '')}\n"
+                            f"【引导问题】{st.session_state.get('agent_question', '')}\n"
+                            f"【学生回答】{user_input}\n\n"
+                            "第一行只输出 PASS 或 FAIL；第二行起用不超过 100 字给出评语，"
+                            "若 FAIL 要指出缺少的关键点。不要使用表情符号。",
+                            temperature=0.1,
+                        )
+                        if judge:
+                            lines = judge.splitlines()
+                            head = lines[0].strip().upper()
+                            body = "\n".join(lines[1:]).strip()
+                            if head.startswith("PASS"):
+                                passed = True
+                            elif head.startswith("FAIL"):
+                                passed = False
+                            if (head.startswith("PASS") or head.startswith("FAIL")) and body:
+                                feedback = body
 
-                data = {"model": "glm-4-flash", "messages": [{"role": "user", "content": prompt}], "temperature": 0.5}
-                try:
-                    response = requests.post(
-                        API_URL,
-                        headers=headers,
-                        data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
+                    if passed:
+                        # 第 5 步：反馈补救（通过后的巩固反馈）
+                        reply = (
+                            f"**理解验证** ｜ 通过\n\n{feedback}\n\n"
+                            "**反馈补救** ｜ 巩固\n\n"
+                            f"请再复述一遍这条主线：{TOPIC_NOTES.get(topic_now, '')}。"
+                            "然后试着用一句话向同学解释：为什么这一步不能省略。"
+                        )
+                        st.session_state.agent_stage = 6
+                    else:
+                        reply = (
+                            f"**理解验证** ｜ 未通过\n\n{feedback}\n\n"
+                            "**反馈补救** ｜ 回到主线\n\n"
+                            f"先复盘：{TOPIC_NOTES.get(topic_now, '')}。\n\n"
+                            "再对照算法流程图找出你遗漏的那一步，然后重新回答上面的引导问题。"
+                        )
+                        st.session_state.agent_stage = 5
+
+                    msgs.append({"role": "assistant", "content": reply})
+                    log_record("理解验证", topic_now, user_input, "通过" if passed else "未通过")
+            else:
+                # 第 1~3 步：知识定位 → 认知诊断 → 递进提问
+                with st.spinner("学伴正在定位知识点..."):
+                    topic_now = locate_topic(user_input)
+                    level, diag_text = diagnose_question(user_input)
+
+                    relevant_chunks = [chunk for chunk in st.session_state.chunks if user_input in chunk][:2]
+                    if not relevant_chunks:
+                        relevant_chunks = st.session_state.chunks[:2]
+                    context = "\n\n".join(
+                        [f"【资料块{i + 1}】：{chunk}" for i, chunk in enumerate(relevant_chunks)]
+                    ) or "本地知识库暂无匹配资料。"
+
+                    guide = None
+                    if API_KEY:
+                        guide = api_chat(
+                            "你是苏格拉底式 AI 学伴，负责《机器视觉》课程。\n"
+                            f"【知识点】{topic_now}：{TOPIC_NOTES.get(topic_now, '')}\n"
+                            f"【学生问题】{user_input}\n"
+                            f"【参考资料】{context}\n\n"
+                            "请先用一句话点明问题属于哪个知识点，再提出 1 个由浅入深的具体问题，"
+                            "引导学生自己推导答案。不要直接给出结论；不超过 120 字；"
+                            "不使用标题；不使用表情符号。",
+                            temperature=0.5,
+                        )
+                    if not guide:
+                        guide = local_guide(topic_now, user_input)
+
+                    reply = (
+                        f"**知识定位** ｜ {topic_now}\n\n"
+                        f"该问题落在「{TOPIC_NOTES.get(topic_now, '')}」这条主线上。\n\n"
+                        f"**认知诊断** ｜ {level}\n\n{diag_text}\n\n"
+                        f"**递进提问**\n\n{guide}"
                     )
-                    answer = response.json()["choices"][0]["message"]["content"]
-                    msgs.append({"role": "assistant", "content": answer})
-
-                    pd.DataFrame(
-                        [
-                            {
-                                "时间": datetime.datetime.now().strftime("%H:%M:%S"),
-                                "学号": st.session_state.student_id,
-                                "姓名": st.session_state.student_name,
-                                "交互类型": "提问答疑",
-                                "提问/主题": user_input,
-                                "回答摘要": answer[:30] + "...",
-                                "评测结果": "待跟踪",
-                            }
-                        ]
-                    ).to_csv(LOG_FILE, mode="a", header=False, index=False, encoding="utf-8-sig")
-                except Exception as e:
-                    notice(f"请求失败：{e}", "error")
+                    msgs.append({"role": "assistant", "content": reply})
+                    st.session_state.agent_topic = topic_now
+                    st.session_state.agent_question = guide
+                    st.session_state.agent_stage = 4
+                    log_record("提问答疑", user_input, reply, "待跟踪")
 
         with stage.container():
+            agent_stage = st.session_state.get("agent_stage", 0)
+            if agent_stage:
+                render_stagebar(agent_stage)
             if not msgs:
                 hero("有什么可以帮您？")
             else:
                 with st.container(key="thread"):
                     for msg in msgs:
                         st.chat_message(msg["role"]).write(msg["content"])
+
+    # ---------- 图像算法交互实验台 ----------
+    elif st.session_state.student_tab == "lab":
+        with st.container(key="lab"):
+            st.markdown(
+                '<div class="list-title">图像算法交互实验台</div>'
+                '<div class="list-sub">上传 jpg / png 图像，选择算法并调节参数，左右对比处理前后的差异</div>',
+                unsafe_allow_html=True,
+            )
+
+            st.markdown(
+                '<div class="lab-upload-hint">选择或拖拽图片到此处'
+                '<span> · 支持 JPG / JPEG / PNG</span></div>',
+                unsafe_allow_html=True,
+            )
+            uploaded = st.file_uploader(
+                "上传图像",
+                type=["jpg", "jpeg", "png"],
+                key="lab_upload",
+                label_visibility="collapsed",
+            )
+            if uploaded is not None:
+                st.markdown(
+                    f'<div class="lab-file">已选择：{html.escape(uploaded.name)}</div>',
+                    unsafe_allow_html=True,
+                )
+
+            if not CV_OK:
+                notice("当前环境缺少 OpenCV，请先安装 opencv-python 后再使用实验台。", "warn")
+            elif uploaded is None:
+                empty_state("等待图像输入", "支持 JPG / PNG 格式，建议使用课堂采集的工件或场景图像。")
+            else:
+                file_bytes = np.frombuffer(uploaded.getvalue(), dtype=np.uint8)
+                bgr = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+                if bgr is None:
+                    notice("图像解码失败，请更换一张图片。", "error")
+                else:
+                    with st.container(key="algoseg", horizontal=True):
+                        for algo_name in ALGO_ORDER:
+                            if st.button(
+                                algo_name,
+                                key=f"algo_{algo_name}",
+                                type=(
+                                    "primary"
+                                    if st.session_state.get("lab_algo", "灰度化") == algo_name
+                                    else "secondary"
+                                ),
+                            ):
+                                st.session_state.lab_algo = algo_name
+                                st.session_state.pop("lab_ai_text", None)
+                                st.rerun()
+
+                    algo = st.session_state.get("lab_algo", "灰度化")
+                    ksize, low, high, thresh = 5, 100, 200, 127
+                    if algo == "高斯滤波":
+                        ksize = st.slider("高斯核大小（奇数，越大越模糊）", 1, 31, 5, step=2)
+                    elif algo == "Canny 边缘检测":
+                        col_a, col_b = st.columns(2)
+                        low = col_a.slider("低阈值", 0, 255, 100)
+                        high = col_b.slider("高阈值", 0, 255, 200)
+                    elif algo == "阈值分割":
+                        thresh = st.slider("二值化阈值", 0, 255, 127)
+
+                    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+                    if algo == "灰度化":
+                        result = gray
+                    elif algo == "高斯滤波":
+                        k = ksize if ksize % 2 == 1 else ksize + 1
+                        result = cv2.cvtColor(cv2.GaussianBlur(bgr, (k, k), 0), cv2.COLOR_BGR2RGB)
+                    elif algo == "Canny 边缘检测":
+                        result = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), low, high)
+                    else:
+                        _, result = cv2.threshold(gray, thresh, 255, cv2.THRESH_BINARY)
+
+                    if algo == "高斯滤波":
+                        param_text = f"核 {k}×{k}"
+                    elif algo == "Canny 边缘检测":
+                        param_text = f"{low} / {high}"
+                    elif algo == "阈值分割":
+                        param_text = f"T = {thresh}"
+                    else:
+                        param_text = "无参数"
+
+                    original_rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                    c1, c2 = st.columns(2)
+                    with c1:
+                        st.markdown('<div class="lab-cap">原图</div>', unsafe_allow_html=True)
+                        st.image(original_rgb, width="stretch")
+                    with c2:
+                        st.markdown(
+                            f'<div class="lab-cap">处理结果 · {algo}</div>', unsafe_allow_html=True
+                        )
+                        st.image(result, width="stretch", clamp=True)
+
+                    st.markdown(
+                        f'<div class="stat-grid">'
+                        f'<div class="stat-card"><div class="stat-label">图像尺寸</div>'
+                        f'<div class="stat-value">{bgr.shape[1]}×{bgr.shape[0]}</div>'
+                        f'<div class="stat-note">宽 × 高（像素）</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">灰度均值</div>'
+                        f'<div class="stat-value">{gray.mean():.1f}</div>'
+                        f'<div class="stat-note">0 偏暗，255 偏亮</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">当前参数</div>'
+                        f'<div class="stat-value" style="font-size:15px">{param_text}</div>'
+                        f'<div class="stat-note">{algo}</div></div>'
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    render_algo_info(algo)
+
+                    b1, b2 = st.columns(2)
+                    with b1:
+                        if st.button("让 AI 结合当前参数解释", key="lab_ai"):
+                            if not API_KEY:
+                                notice("未配置 API Key，已展示上方本地原理讲解。", "warn")
+                            else:
+                                with st.spinner("AI 正在生成解释..."):
+                                    text = api_chat(
+                                        f"用通俗语言向高职学生解释 OpenCV 的{algo}。"
+                                        f"当前参数：{param_text}。请结合参数变化说明结果会怎样改变，"
+                                        "120 字以内，不使用表情符号。",
+                                        temperature=0.5,
+                                    )
+                                    if text:
+                                        st.session_state.lab_ai_text = text
+                                    else:
+                                        notice("AI 解释生成失败，请参考上方本地原理。", "warn")
+                    with b2:
+                        if st.button("记录本次实验", key="lab_log"):
+                            log_record(
+                                "图像实验",
+                                algo,
+                                f"{uploaded.name} · {param_text} · {bgr.shape[1]}×{bgr.shape[0]}",
+                                "完成",
+                            )
+                            notice("实验记录已写入学习日志，教师端可见。", "ok")
+
+                    ai_text = st.session_state.get("lab_ai_text", "")
+                    if ai_text:
+                        st.markdown(
+                            f'<div class="lab-block-title">AI 补充讲解</div>'
+                            f'<div class="lab-principle">{html.escape(ai_text)}</div>',
+                            unsafe_allow_html=True,
+                        )
 
     # ---------- 我的任务 ----------
     else:
@@ -1105,49 +2085,63 @@ if st.session_state.view == "student":
                         if st.button("提交给老师", key=f"submit_{idx}"):
                             if student_ans:
                                 with st.spinner("提交并批改中..."):
-                                    prompt_grade = (
+                                    grade_res = api_chat(
                                         f"题目：{task['content']}\n学生作答：{student_ans}\n"
-                                        "请判断对错，并给出简短评语。"
+                                        "请判断对错，并给出简短评语。",
+                                        temperature=0.1,
                                     )
-                                    data = {
-                                        "model": "glm-4-flash",
-                                        "messages": [{"role": "user", "content": prompt_grade}],
-                                        "temperature": 0.1,
-                                    }
-                                    res = requests.post(
-                                        API_URL,
-                                        headers=headers,
-                                        data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                                    )
-                                    grade_res = res.json()["choices"][0]["message"]["content"]
-                                    st.success(grade_res)
-
-                                    is_correct = (
-                                        "正确" if "错误" not in grade_res and "不对" not in grade_res else "错误"
-                                    )
-                                    pd.DataFrame(
-                                        [
-                                            {
-                                                "时间": datetime.datetime.now().strftime("%H:%M:%S"),
-                                                "学号": st.session_state.student_id,
-                                                "姓名": st.session_state.student_name,
-                                                "交互类型": "完成作业",
-                                                "提问/主题": task["topic"],
-                                                "回答摘要": student_ans[:30] + "...",
-                                                "评测结果": is_correct,
-                                            }
-                                        ]
-                                    ).to_csv(LOG_FILE, mode="a", header=False, index=False, encoding="utf-8-sig")
+                                    if not grade_res:
+                                        notice("批改服务暂不可用，请稍后重试。", "warn")
+                                    else:
+                                        st.success(grade_res)
+                                        is_correct = (
+                                            "正确" if "错误" not in grade_res and "不对" not in grade_res else "错误"
+                                        )
+                                        log_record("完成作业", task["topic"], student_ans, is_correct)
                             else:
                                 notice("答案不能为空，请先填写再提交。", "warn")
 
 # ================= 8. 教师端 =================
 else:
-    st.markdown(
-        '<div class="list-title" style="margin-top:6px">教师工作台</div>'
-        '<div class="list-sub">备课、出题与学情诊断</div>',
-        unsafe_allow_html=True,
-    )
+    # ---------- 教师登录拦截 ----------
+    if not st.session_state.get("teacher_logged_in"):
+        hero("教师端登录", "请输入工号与姓名，进入教师工作台")
+
+        with st.container(key="auth"):
+            with st.form(key="teacher_login_form"):
+                t_col1, t_col2 = st.columns(2)
+                with t_col1:
+                    teacher_input_id = st.text_input("工号", placeholder="请输入工号")
+                with t_col2:
+                    teacher_input_name = st.text_input("姓名", placeholder="请输入姓名")
+
+                teacher_submit = st.form_submit_button(label="进入教师工作台", type="primary")
+
+                if teacher_submit:
+                    if teacher_input_id and teacher_input_name:
+                        st.session_state.teacher_id = teacher_input_id
+                        st.session_state.teacher_name = teacher_input_name
+                        st.session_state.teacher_logged_in = True
+                        st.rerun()
+                    else:
+                        notice("工号和姓名不能为空，请补充后重试。", "warn")
+        st.stop()
+
+    # ---------- 教师工作台头部 ----------
+    t_head_l, t_head_r = st.columns([5, 1])
+    with t_head_l:
+        st.markdown(
+            f'<div class="list-title" style="margin-top:6px">'
+            f'欢迎您，{html.escape(st.session_state.get("teacher_name", ""))}老师</div>'
+            f'<div class="list-sub">备课、出题与学情诊断 · 工号 '
+            f'{html.escape(st.session_state.get("teacher_id", ""))}</div>',
+            unsafe_allow_html=True,
+        )
+    with t_head_r:
+        if st.button("退出登录", key="teacher_logout"):
+            for field in ("teacher_logged_in", "teacher_name", "teacher_id"):
+                st.session_state.pop(field, None)
+            st.rerun()
 
     # ---------- 智能备课 ----------
     section_head("01", "智能备课", "基于本地知识库片段，生成教学目标、重难点、导入案例与课堂互动问题。")
@@ -1244,91 +2238,167 @@ else:
 
     st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
-    # ---------- 班级学情诊断 ----------
-    section_head("03", "班级学情诊断", "基于学生学习日志，生成知识点掌握度雷达图。")
+    # ---------- 多维度学情诊断 ----------
+    section_head("03", "多维度学情诊断", "汇总实验、提问与测验数据，自动生成每位学生的个性化学习建议。")
 
+    df = None
     if os.path.exists(LOG_FILE):
         try:
-            df = pd.read_csv(LOG_FILE, on_bad_lines="skip")
-            st.dataframe(df.tail(5))
-
-            if st.button("生成学情雷达图"):
-                with st.spinner("AI 认知诊断专家正在分析数据..."):
-                    data_str = df.to_string(index=False)
-                    prompt_analysis = f"""根据以下学习日志：
-{data_str}
-
-请对学生在以下几个维度的掌握度打分（0-100分）：图像基础、边缘提取、缺陷检测、三维重构。
-请【严格】只输出一个 JSON 格式，不要有其他废话，格式如下：
-{{"图像基础": 80, "边缘提取": 60, "缺陷检测": 45, "三维重构": 30}}"""
-
-                    data = {
-                        "model": "glm-4-flash",
-                        "messages": [{"role": "user", "content": prompt_analysis}],
-                        "temperature": 0.1,
-                    }
-
-                    try:
-                        res = requests.post(
-                            API_URL,
-                            headers=headers,
-                            data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                        )
-                        result_text = res.json()["choices"][0]["message"]["content"]
-
-                        # 防御性解析：只截取大括号里面的内容
-                        json_str = result_text[result_text.find("{"):result_text.rfind("}") + 1]
-                        scores = json.loads(json_str)
-
-                        fig = px.line_polar(
-                            r=list(scores.values()),
-                            theta=list(scores.keys()),
-                            line_close=True,
-                            range_r=[0, 100],
-                            title="班级知识点掌握度雷达图",
-                        )
-                        fig.update_traces(
-                            fill="toself",
-                            line_color="#0055ff",
-                            fillcolor="rgba(0, 85, 255, 0.12)",
-                        )
-                        fig.update_layout(
-                            template="plotly_white",
-                            paper_bgcolor="rgba(0,0,0,0)",
-                            plot_bgcolor="rgba(0,0,0,0)",
-                            font=dict(
-                                family="Inter, PingFang SC, Microsoft YaHei, sans-serif",
-                                size=12,
-                                color="#4a4a4a",
-                            ),
-                            title=dict(
-                                text="班级知识点掌握度雷达图",
-                                font=dict(size=14, color="#111111"),
-                            ),
-                            polar=dict(
-                                radialaxis=dict(
-                                    range=[0, 100],
-                                    gridcolor="#ececec",
-                                    tickfont=dict(size=10, color="#9b9b9b"),
-                                ),
-                                angularaxis=dict(gridcolor="#ececec"),
-                            ),
-                            margin=dict(l=40, r=40, t=56, b=30),
-                        )
-                        st.plotly_chart(fig, use_container_width=True)
-
-                    except Exception:
-                        notice("AI 返回的数据格式有误，无法绘制图表，请重新点击生成。", "error")
+            df = pd.read_csv(LOG_FILE, on_bad_lines="skip").reindex(columns=LOG_COLUMNS)
         except Exception:
             notice("读取数据表失败，可能是文件格式损坏。", "error")
+
+    if df is None or df.empty:
+        notice("暂无学生数据，请让学生端先进行几次提问、实验和测验。")
     else:
-        notice("暂无学生数据，请让学生端先进行几次提问和测验。")
+        ask_mask = df["交互类型"] == "提问答疑"
+        exp_mask = df["交互类型"] == "图像实验"
+        quiz = df[df["交互类型"].isin(["完成作业", "理解验证"])]
+        judged = quiz[quiz["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+        accuracy = round(judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1) if len(judged) else 0.0
+        student_count = df["学号"].astype(str).nunique()
+
+        st.markdown(
+            f'<div class="stat-grid">'
+            f'<div class="stat-card"><div class="stat-label">学习记录</div>'
+            f'<div class="stat-value">{len(df)}</div><div class="stat-note">条日志</div></div>'
+            f'<div class="stat-card"><div class="stat-label">参与学生</div>'
+            f'<div class="stat-value">{student_count}</div><div class="stat-note">人</div></div>'
+            f'<div class="stat-card"><div class="stat-label">提问次数</div>'
+            f'<div class="stat-value">{int(ask_mask.sum())}</div><div class="stat-note">次对话提问</div></div>'
+            f'<div class="stat-card"><div class="stat-label">实验操作</div>'
+            f'<div class="stat-value">{int(exp_mask.sum())}</div><div class="stat-note">次图像实验</div></div>'
+            f'<div class="stat-card"><div class="stat-label">测验正确率</div>'
+            f'<div class="stat-value">{accuracy}%</div><div class="stat-note">作业与理解验证</div></div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            '<div class="list-sub" style="margin:6px 0 8px">最近 5 条学习记录</div>',
+            unsafe_allow_html=True,
+        )
+        st.dataframe(df.tail(5))
+
+        if st.button("生成学情雷达图"):
+            with st.spinner("AI 认知诊断专家正在分析数据..."):
+                scores = None
+                if API_KEY:
+                    result_text = api_chat(
+                        f"根据以下学习日志：\n{df.tail(200).to_string(index=False)}\n\n"
+                        "请对学生在以下几个维度的掌握度打分（0-100分）："
+                        "图像基础、边缘提取、缺陷检测、三维重构。\n"
+                        "请【严格】只输出一个 JSON 格式，不要有其他废话，格式如下：\n"
+                        '{"图像基础": 80, "边缘提取": 60, "缺陷检测": 45, "三维重构": 30}',
+                        temperature=0.1,
+                    )
+                    if result_text:
+                        try:
+                            json_str = result_text[result_text.find("{"):result_text.rfind("}") + 1]
+                            scores = json.loads(json_str)
+                        except Exception:
+                            scores = None
+
+                if not scores:
+                    # 本地兜底：按失败与通过次数估算掌握度
+                    dims = ["图像基础", "边缘提取", "缺陷检测", "三维重构"]
+                    scores = {}
+                    for dim in dims:
+                        sub = df[df["提问/主题"].fillna("").astype(str).apply(lambda t: locate_topic(t, default="") == dim)]
+                        fails = int(sub["评测结果"].isin(["错误", "未通过"]).sum())
+                        wins = int(sub["评测结果"].isin(["正确", "通过"]).sum())
+                        scores[dim] = max(20, min(95, 65 - fails * 6 + wins * 4))
+
+                if PX_OK:
+                    fig = px.line_polar(
+                        r=list(scores.values()),
+                        theta=list(scores.keys()),
+                        line_close=True,
+                        range_r=[0, 100],
+                        title="班级知识点掌握度雷达图",
+                    )
+                    fig.update_traces(
+                        fill="toself",
+                        line_color="#0055ff",
+                        fillcolor="rgba(0, 85, 255, 0.12)",
+                    )
+                    fig.update_layout(
+                        template="plotly_white",
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        font=dict(
+                            family="Inter, PingFang SC, Microsoft YaHei, sans-serif",
+                            size=12,
+                            color="#4a4a4a",
+                        ),
+                        title=dict(
+                            text="班级知识点掌握度雷达图",
+                            font=dict(size=14, color="#111111"),
+                        ),
+                        polar=dict(
+                            radialaxis=dict(
+                                range=[0, 100],
+                                gridcolor="#ececec",
+                                tickfont=dict(size=10, color="#9b9b9b"),
+                            ),
+                            angularaxis=dict(gridcolor="#ececec"),
+                        ),
+                        margin=dict(l=40, r=40, t=56, b=30),
+                    )
+                    st.plotly_chart(fig)
+                else:
+                    # 未安装 plotly：用本地条形图展示同样的掌握度数据
+                    bars = "".join(
+                        f'<div class="score-row"><span class="score-name">{html.escape(str(k))}</span>'
+                        f'<span class="score-bar"><span style="width:{int(v)}%"></span></span>'
+                        f'<span class="score-val">{int(v)}</span></div>'
+                        for k, v in scores.items()
+                    )
+                    st.markdown(
+                        '<div class="lab-block-title">班级知识点掌握度</div>'
+                        f'<div class="score-list">{bars}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+        st.markdown('<div class="lab-block-title">个性化学习建议</div>', unsafe_allow_html=True)
+
+        for sid_val, group in df.groupby("学号", dropna=True):
+            sid_text = str(sid_val).strip()
+            if not sid_text:
+                continue
+            names = group["姓名"].dropna().astype(str)
+            name = names.iloc[-1] if len(names) else "未署名"
+            asks = int((group["交互类型"] == "提问答疑").sum())
+            exps = int((group["交互类型"] == "图像实验").sum())
+            q_group = group[group["交互类型"].isin(["完成作业", "理解验证"])]
+            q_judged = q_group[q_group["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+            acc = round(q_judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1) if len(q_judged) else None
+            weak = weak_points(group)
+            tips = build_advice(asks, exps, acc, weak)
+
+            acc_text = f"{acc}%" if acc is not None else "暂无"
+            tags = "".join(f'<span class="tag">{html.escape(w)}</span>' for w in weak)
+            if not tags:
+                tags = '<span class="tag tag-ok">暂无明显薄弱点</span>'
+            tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
+
+            st.markdown(
+                f'<div class="advice-card">'
+                f'<div class="advice-name">{html.escape(name)}'
+                f'<span style="font-size:12px;color:#a0a0a0;font-weight:400"> · 学号 {html.escape(sid_text)}</span>'
+                f"</div>"
+                f'<div class="advice-meta">提问 {asks} 次 · 实验 {exps} 次 · 测验正确率 {acc_text}</div>'
+                f'<div style="margin-bottom:10px">{tags}</div>'
+                f'<ul class="advice-list">{tip_html}</ul>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
 
 # ================= 9. 左侧历史会话侧边栏（最后渲染，保证标题实时更新） =================
 if st.session_state.get("student_id"):
     with st.sidebar:
         with st.container(key="sb_new"):
-            if st.button("＋ 新建对话", key="sb_new_btn", use_container_width=True):
+            if st.button("＋ 新建对话", key="sb_new_btn", use_container_width=True, type="primary"):
                 new_session()
                 st.session_state.view = "student"
                 st.session_state.student_tab = "chat"
@@ -1356,4 +2426,5 @@ if st.session_state.get("student_id"):
                 st.session_state.current_session = sid
                 st.session_state.view = "student"
                 st.session_state.student_tab = "chat"
+                st.session_state.agent_stage = 0
                 st.rerun()

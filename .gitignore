@@ -1,3 +1,9 @@
 .streamlit/secrets.toml
 student_records.csv
 assignments.json
+knowledge_base/
+rag_log.csv
+temp.pdf
+.tmp_test/
+__pycache__/
+.venv/
