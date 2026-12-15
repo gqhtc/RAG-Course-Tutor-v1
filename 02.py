@@ -1028,6 +1028,45 @@ hr {
     line-height: 1.62;
     margin-top: 4px;
 }
+.lab-step-eff {
+    font-size: 11px;
+    color: #8f8f8f;
+    line-height: 1.62;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed #ececec;
+}
+.lab-auto-log {
+    font-size: 12px;
+    color: #8a8a8a;
+    line-height: 1.7;
+    margin: 6px 0 2px 2px;
+}
+.stage-mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 4px 0;
+}
+.stage-mini-item {
+    flex: 1 1 100px;
+    background: #fafafa;
+    border: 1px solid #efefef;
+    border-radius: 10px;
+    padding: 10px 12px 11px 12px;
+}
+.stage-mini-name {
+    font-size: 11.5px;
+    color: #8a8a8a;
+    letter-spacing: 0.01em;
+}
+.stage-mini-value {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-top: 4px;
+    letter-spacing: -0.02em;
+}
 .lab-principle {
     background: #fafafa;
     border: 1px solid #efefef;
@@ -1417,6 +1456,101 @@ TOPIC_NOTES = {
 
 TOPIC_TERMS = {name: keys for name, keys in TOPIC_RULES}
 
+# 每个知识点必须命中的核心要点（判定通过与补救清单共用）
+TOPIC_CORE = {
+    "边缘提取": ["噪声", "梯度", "假边缘", "伪边缘", "双阈值", "非极大", "平滑", "sobel", "高频"],
+    "滤波去噪": ["噪声", "平滑", "邻域", "平均", "权重", "模糊", "核"],
+    "阈值分割": ["阈值", "亮度", "前景", "背景", "二值", "目标"],
+    "图像基础": ["亮度", "通道", "灰度", "像素", "颜色"],
+    "缺陷检测": ["分割", "形态学", "连通域", "面积", "缺陷", "噪声"],
+    "三维重构": ["标定", "视差", "极线", "匹配", "深度", "点云"],
+}
+
+# 判定通过前必须覆盖的关键要点（用于给大模型与本地判定同一把尺子）
+TOPIC_KEYPOINTS = {
+    "边缘提取": [
+        "噪声是高频跳变",
+        "Sobel 求梯度会把噪声放大",
+        "非极大值抑制后仍残留假边缘",
+        "双阈值滞后会误纳入弱噪声边缘",
+    ],
+    "滤波去噪": ["噪声是高频跳变", "邻域加权平均能抵消随机跳变", "核越大越平滑但边缘越糊"],
+    "阈值分割": ["目标与背景亮度有差异", "阈值把像素分成两类", "阈值过低混入背景、过高丢失暗目标"],
+    "图像基础": ["三通道加权得到亮度", "颜色不同亮度可能相同", "灰度图只保留亮度信息"],
+    "缺陷检测": ["先分割出候选区域", "形态学去掉噪点", "连通域统计面积形状后判别"],
+    "三维重构": ["标定得到相机参数", "极线约束完成匹配", "视差三角测量得到深度"],
+}
+
+# 反馈补救：先给出简明正确答案与完整因果链，再让学生复述或回实验台验证
+TOPIC_REMEDY = {
+    "边缘提取": [
+        "不做高斯滤波，图像里的高频噪声就原样保留下来；",
+        "Sobel 求梯度本质是做差分，噪声造成的灰度跳变会被导数放大；",
+        "非极大值抑制只保留局部最大值，被放大的噪声点照样能活下来，形成假边缘；",
+        "双阈值滞后会把与强边缘相连的弱噪声边缘一并纳入，边缘图出现大量毛刺与伪轮廓；",
+        "所以 Canny 必须先去噪再求梯度，顺序不能颠倒。",
+    ],
+    "滤波去噪": [
+        "噪声是随机的高频跳变，表现为像素值忽大忽小；",
+        "高斯滤波对邻域做加权平均，随机跳变在平均中相互抵消，幅度被压小；",
+        "核越大参与平均的像素越多，去噪越彻底，但真实边缘也被一起抹平；",
+        "所以核大小是在去噪和保边之间取平衡，不是越大越好。",
+    ],
+    "阈值分割": [
+        "阈值分割的前提是目标与背景在亮度上有明显差异；",
+        "选定阈值 T 后，每个像素只需与 T 比较一次就能分成前景和背景；",
+        "T 偏低会把偏暗的背景算成目标，T 偏高会把偏暗的目标漏掉；",
+        "所以阈值要卡在两类像素亮度分布的中间，必要时用 Otsu 自动选取。",
+    ],
+    "图像基础": [
+        "彩色图有 B、G、R 三个通道，每个像素是三个数值；",
+        "灰度化按 0.299R + 0.587G + 0.114B 加权求和，只保留亮度；",
+        "不同颜色可能加权后亮度相同，此时灰度图无法区分它们；",
+        "所以需要靠颜色区分目标时，不能先转灰度。",
+    ],
+    "缺陷检测": [
+        "先用阈值分割把疑似缺陷的亮（或暗）区域提出来；",
+        "再用形态学开运算去掉细小噪点，保留真正的缺陷形状；",
+        "最后用连通域统计面积、长宽比等特征，与阈值比较完成判别；",
+        "所以缺陷检测是分割、去噪、特征判别三步串联，缺一不可。",
+    ],
+    "三维重构": [
+        "先做相机标定，得到内参和两相机之间的外参；",
+        "再用极线约束把左右视图中的同名点匹配起来；",
+        "同名点的位置差就是视差，视差越大物体越近；",
+        "最后由视差和基线做三角测量，得到每个点的深度并拼成点云。",
+    ],
+}
+
+TOPIC_REMEDY_TASK = {
+    "边缘提取": "用一句话复述上面的因果链（不超过 40 字），或回实验台把 Canny 的高斯核从 1 调到 9，对比假边缘的变化。",
+    "滤波去噪": "用一句话说明“核越大为什么既去噪又糊边”，或回实验台把高斯核从 3 调到 15 观察字符笔画。",
+    "阈值分割": "用一句话说明“阈值调低为什么会把背景算成目标”，或回实验台把阈值从 90 调到 190 对比结果。",
+    "图像基础": "用一句话说明“颜色不同为什么灰度可能相同”，或回实验台对同一张图分别看彩色与灰度结果。",
+    "缺陷检测": "用一句话说出缺陷检测的三步顺序，或回实验台对分割结果做一次形态学处理。",
+    "三维重构": "用一句话说明视差与深度的关系，或对照标定板图片复盘一次极线约束。",
+}
+
+CHALLENGE_QUESTIONS = {
+    "边缘提取": "如果只把高阈值调低、其他参数不动，边缘会变多还是变少？为什么？",
+    "滤波去噪": "如果既要保留 2 像素宽的字符笔画又要去噪，高斯核最大能取多大？",
+    "阈值分割": "如果目标比背景更暗，二值化条件要怎么改？",
+    "图像基础": "如果红、绿两个区域在灰度图里亮度几乎一样，说明它们的哪个量相等？",
+    "缺陷检测": "如果划痕只有 1 像素宽，开运算的结构元素最大能取多大？",
+    "三维重构": "如果点云整体分层很厚，你最先怀疑标定、匹配还是重建？",
+}
+
+# 明显无效回答，直接判未通过
+NONSENSE_ANSWERS = {
+    "不知道", "不清楚", "不懂", "不会", "没学过", "忘了", "忘记了", "随便", "嗯", "哦", "啊",
+    "无", "没有", "不知道啊", "不清楚啊", "答不上来", "说不上来", "不知道呢", "不清楚呢", "??",
+}
+
+# 因果说明标记：缺少这些词说明只是罗列名词，没有讲清机制
+MECHANISM_MARKERS = ["因为", "由于", "所以", "因此", "导致", "进而", "从而", "使得", "否则", "会被", "放大", "避免", "为了", "如果不", "若"]
+
+CJK_PATTERN = re.compile(r"[\u4e00-\u9fff]")
+
 
 def locate_topic(text: str, default: str = "图像基础") -> str:
     """用课程关键词把学生问题定位到知识点。"""
@@ -1447,27 +1581,373 @@ def diagnose_question(question: str):
     return label, text
 
 
-def local_guide(topic: str, question: str) -> str:
-    """无 API Key 时的本地引导问题。"""
-    note = TOPIC_NOTES.get(topic, TOPIC_NOTES["图像基础"])
-    return (
-        f"先不急着看结论。在「{topic}」这条主线上，关键是理解{note}。\n\n"
-        "请结合你观察到的现象想一想：如果只改变其中一个参数，你预期结果会往哪个方向变化？为什么？"
-    )
+def judge_local(topic: str, answer: str, question: str = ""):
+    """严格理解验证：乱码、过短、答非所问、缺少核心要点或因果说明，一律判未通过。"""
+    raw = str(answer or "").strip()
+    compact = re.sub(r"[\s，。,.!！?？、；;：:~～\-—_（）()\"'“”]+", "", raw)
+    low = raw.lower()
+    cjk_len = len(CJK_PATTERN.findall(raw))
+    core = [c.lower() for c in TOPIC_CORE.get(topic, [])]
+    core_hits = [c for c in core if c in low]
+    key_hits = [k for k in TOPIC_TERMS.get(topic, []) if k.lower() in low]
+    has_mechanism = any(m in low for m in MECHANISM_MARKERS)
+    keypoints = "；".join(TOPIC_KEYPOINTS.get(topic, []))
+
+    # 1. 空答、无效答
+    if not compact or compact in NONSENSE_ANSWERS or len(compact) <= 2:
+        return (
+            False,
+            "回答过短或没有实际内容（例如“不知道”“不清楚”这类），本轮不能判为通过。"
+            "请先用一句完整的话说明机制，再提交一次。",
+        )
+
+    # 2. 乱码、无意义输入
+    if cjk_len < 8 and not key_hits:
+        return (
+            False,
+            "这段回答里没有可识别的课程概念，疑似乱码或无效输入，本轮不能判为通过。"
+            "请用完整的中文句子说明原因。",
+        )
+
+    # 3. 过短但沾边
+    if cjk_len < 8:
+        return (
+            False,
+            "回答过短，还没有说清机制，需要补充“为什么这样做”或“不这样做会怎样”。",
+        )
+
+    # 4. 答非所问
+    if question:
+        q_terms = [t for t in _query_terms(question) if len(t) >= 2][:10]
+        if q_terms and not any(t in low for t in q_terms) and not core_hits:
+            return (
+                False,
+                "这段回答与刚才的引导问题不在同一个点上，属于答非所问，本轮不能判为通过。"
+                "请回到问题本身作答。",
+            )
+
+    # 5. 未命中核心要点
+    if not core_hits:
+        return (
+            False,
+            f"回答没有命中「{topic}」的核心要点，本轮不能判为通过。本题至少要覆盖：{keypoints}。",
+        )
+
+    # 6. 只提到一个词、且没有因果说明
+    if len(core_hits) == 1 and not has_mechanism:
+        return (
+            False,
+            f"你只提到了「{core_hits[0]}」，但没有说明它与其他步骤的关系，仍需补充。"
+            f"本题的关键是：{keypoints}。",
+        )
+
+    # 7. 罗列名词但没有因果链
+    if not has_mechanism and len(core_hits) < 3:
+        return (
+            False,
+            "回答列出了名词，但缺少因果说明（为什么这样做、不做会导致什么），仍需补充。",
+        )
+
+    detail = "、".join(dict.fromkeys(core_hits + key_hits))[:60]
+    return True, f"回答命中了「{topic}」的核心要点（{detail}），并且给出了因果说明，本轮判定通过。"
 
 
-def judge_local(topic: str, answer: str):
-    """本地理解验证：回答是否覆盖该知识点的核心术语。"""
-    text = str(answer or "").strip()
-    keys = TOPIC_TERMS.get(topic, [])
-    hits = [k for k in keys if k.lower() in text.lower()]
-    if len(text) >= 12 and (hits or len(text) >= 30):
-        detail = "、".join(hits[:3]) if hits else "较完整的过程描述"
-        return True, f"你的回答抓住了「{topic}」的关键线索（{detail}），说明主要机制已经理解。"
-    return (
-        False,
-        f"回答还比较笼统，没有出现「{topic}」的核心概念，说明关键步骤尚未串起来。",
-    )
+TOPIC_SCAFFOLDS = {
+    "图像基础": (
+        "可以把彩色图像想成三层透明胶片叠在一起，灰度值就是三层的加权和。",
+        "在实验台选「灰度化」，一张红底绿字的图转成灰度后，红和绿的亮度可能非常接近，这就是“颜色不同、亮度相同”。",
+        "通道权重固定为 0.299R + 0.587G + 0.114B，绿色占比最大，所以绿色区域通常更亮。",
+        "问：如果红、绿两个区域在灰度图里亮度几乎一样，说明它们的哪个量相等？",
+    ),
+    "滤波去噪": (
+        "高斯滤波像用一块中间厚、四周薄的毛玻璃压住图像，正下方像素的话语权最大。",
+        "在实验台把高斯核从 1 调到 15，同一张图里的细小噪点会先消失，随后字符边缘也开始发虚。",
+        "核越大，参与平均的邻域越大：噪点抹得更彻底，但边缘也被一起抹平，细节会丢。",
+        "问：如果一张图既要保留 2 像素宽的字符笔画又要去噪，你会把核往小调还是往大调？为什么？",
+    ),
+    "边缘提取": (
+        "边缘就是灰度“断崖”的位置，像墙角的折线，梯度指向亮度上升最快的方向。",
+        "在实验台把 Canny 的高阈值从 220 调到 100，边缘会明显变多，其中大量是噪声造成的假边缘。",
+        "高斯核控制先去噪的力度，低阈值控制弱边缘的纳入，高阈值控制强边缘的门槛，三者互相牵制。",
+        "问：如果在 Canny 之前干脆不做高斯滤波，假边缘会在哪一步被放大出来？",
+    ),
+    "阈值分割": (
+        "阈值分割像用一把水平尺划线：亮度高于线的是目标，低于线的是背景。",
+        "在实验台把阈值从 90 调到 190，同一个工件会从“整块变白”逐渐收缩到只剩高光。",
+        "阈值调低：更多暗像素被判成目标，容易把背景算进来；阈值调高：只留下最亮的部分，暗目标会丢失。",
+        "问：如果目标比背景更暗，你会把判断条件改成什么？",
+    ),
+    "缺陷检测": (
+        "缺陷检测像在平整表面上找“不该出现的小斑块”，先分割，再用连通域统计面积与形状。",
+        "在实验台用阈值分割把划痕提出来后，再做形态学开运算，细小噪点会先被清掉，划痕仍保留。",
+        "结构元素越大，能清掉的噪点越多，但细小缺陷也可能一并被抹掉。",
+        "问：如果划痕只有 1 像素宽，开运算的结构元素最大能取多大？",
+    ),
+    "三维重构": (
+        "三维重构像用两只眼睛看物体：左右视图里同一物点的位置差（视差）越大，物体越近。",
+        "课堂上用标定板拍左右两幅图，标定误差会直接体现在点云的厚度上。",
+        "基线越长视差越敏感，标定误差也会被放大；重投影误差通常要压到 0.5 像素以内。",
+        "问：如果点云整体分层很厚，你最先怀疑是标定、匹配还是重建这三步中的哪一步？",
+    ),
+}
+
+
+def topic_keys(topic: str) -> list:
+    for name, keys in TOPIC_RULES:
+        if name == topic:
+            return keys
+    return []
+
+
+# ---------- 本地检索：标题/文件名加权，避免把技术问题引到绪论 ----------
+# 各知识点更可能出现在哪些章节标题里
+TOPIC_SECTION_HINTS = {
+    "图像基础": ["图像", "绪论", "表示", "数字化", "色彩", "像素"],
+    "滤波去噪": ["增强", "滤波", "频域", "噪声", "平滑"],
+    "边缘提取": ["边缘", "分割", "梯度", "增强", "滤波"],
+    "阈值分割": ["分割", "阈值", "二值"],
+    "缺陷检测": ["缺陷", "检测", "形态学", "分割"],
+    "三维重构": ["三维", "重建", "标定", "立体", "双目"],
+}
+
+# 技术问题不应优先引用绪论/前言/目录
+INTRO_PATTERN = re.compile(r"绪论|第\s*[1一]\s*章|前言|序言|目录|课程简介|概述")
+
+STOP_TERMS = {
+    "什么", "为什", "什么要", "怎么", "如何", "可以", "这个", "那个", "一下", "我们",
+    "的时", "时候", "是否", "请问", "哪些", "一个", "为什", "么要", "是不", "不是",
+}
+
+
+def _query_terms(text: str) -> list:
+    """把问题切成检索词：英文数字整词 + 中文 2 字滑窗。"""
+    low = str(text or "").lower()
+    terms = set(re.findall(r"[a-z][a-z0-9]{1,}", low))
+    for seg in re.findall(r"[\u4e00-\u9fff]{2,}", low):
+        for i in range(len(seg) - 1):
+            bigram = seg[i:i + 2]
+            if bigram not in STOP_TERMS:
+                terms.add(bigram)
+    return list(terms)
+
+
+def _chunk_meta(i: int) -> dict:
+    metas = st.session_state.get("chunk_meta", [])
+    if i < len(metas) and isinstance(metas[i], dict):
+        return metas[i]
+    sources = st.session_state.get("chunk_sources", [])
+    return {"source": sources[i] if i < len(sources) else "", "section": ""}
+
+
+def _score_chunk(i: int, topic: str, query: str) -> int:
+    """标题与文件名命中权重最高，正文关键词次之，绪论类章节对技术问题降权。"""
+    chunk = str(st.session_state.chunks[i]).lower()
+    meta = _chunk_meta(i)
+    section = str(meta.get("section", "")).lower()
+    source = str(meta.get("source", "")).lower()
+    title = f"{section} {source}"
+
+    keys = [k.lower() for k in topic_keys(topic)]
+    body_hits = sum(1 for k in keys if k in chunk)
+    title_hits = sum(1 for k in keys if k in title)
+    hint_hits = sum(1 for h in TOPIC_SECTION_HINTS.get(topic, []) if h.lower() in title)
+
+    q_terms = _query_terms(query)[:30]
+    q_body = sum(1 for t in q_terms if t in chunk)
+    q_title = sum(1 for t in q_terms if t in title)
+
+    score = body_hits * 3 + title_hits * 8 + hint_hits * 4 + q_body * 2 + q_title * 6
+    if INTRO_PATTERN.search(title) and topic != "图像基础":
+        score -= 15
+    return score
+
+
+def retrieve_chunks(topic: str, query: str = "", k: int = 2) -> list:
+    """返回最相关的资料块下标；没有命中就返回空，宁可不引用也不乱引用。"""
+    chunks = st.session_state.get("chunks", [])
+    if not chunks:
+        return []
+    scored = [(_score_chunk(i, topic, query or topic), i) for i in range(len(chunks))]
+    scored = [item for item in scored if item[0] > 0]
+    scored.sort(key=lambda item: -item[0])
+    return [i for _, i in scored[:k]]
+
+
+def find_chunk_ref(topic: str, query: str = "") -> str:
+    """引用最匹配的资料块，并带上文件名与章节标题。"""
+    hits = retrieve_chunks(topic, query or topic, k=1)
+    if not hits:
+        return ""
+    i = hits[0]
+    meta = _chunk_meta(i)
+    source = str(meta.get("source", "")).strip()
+    section = str(meta.get("section", "")).strip()
+    if section.lower() == os.path.splitext(source)[0].lower():
+        section = ""
+    detail = " · ".join([x for x in (source, section) if x])
+    return f"资料块 {i + 1}（{detail}）" if detail else f"资料块 {i + 1}"
+
+
+def scaffold_guide(topic: str, question: str) -> str:
+    """本地脚手架：类比 → 实验现象 → 参数影响 → 一个具体小问题，绝不复述学生原话。"""
+    analogy, phenomenon, param, ask = TOPIC_SCAFFOLDS.get(topic, TOPIC_SCAFFOLDS["图像基础"])
+    ref = find_chunk_ref(topic, question)
+    tail = f"（见{ref}）" if ref else ""
+    return f"{analogy}\n\n{phenomenon}\n\n{param}{tail}\n\n{ask}"
+
+
+def remedy_block(topic: str, question: str = "") -> str:
+    """反馈补救：先给出正确答案与完整因果链，再布置复述或实验验证任务。"""
+    chain = TOPIC_REMEDY.get(topic, TOPIC_REMEDY["图像基础"])
+    steps = "\n".join(f"{i}. {line}" for i, line in enumerate(chain, 1))
+    ref = find_chunk_ref(topic, question or topic)
+    tail = f"\n\n参考：{ref}" if ref else ""
+    task = TOPIC_REMEDY_TASK.get(topic, "请用一句话复述上面的因果链（不超过 40 字）。")
+    return f"{steps}{tail}\n\n**请完成**：{task}"
+
+
+def extract_question(text: str) -> str:
+    """从引导语中抽出真正的问题句，作为下一次验证的锚点。"""
+    parts = [p.strip() for p in re.split(r"(?<=[？?])", str(text)) if p.strip()]
+    for part in reversed(parts):
+        if part.endswith(("？", "?")):
+            return part
+    return str(text).strip()
+
+
+def agent_ctx(sid: str) -> dict:
+    """每个会话独立的五步导学状态，切换会话不会串台。"""
+    store = st.session_state.setdefault("session_agent", {})
+    if sid not in store:
+        store[sid] = {"stage": 0, "topic": "", "question": "", "tries": 0}
+    return store[sid]
+
+
+RADAR_DIMS = ["图像基础", "边缘提取", "缺陷检测", "三维重构"]
+
+
+def radar_scores(frame: pd.DataFrame) -> dict:
+    """本地估算掌握度，保证教师端每次渲染都稳定出图，不依赖接口。"""
+    scores = {}
+    for dim in RADAR_DIMS:
+        mask = frame["提问/主题"].fillna("").astype(str).apply(
+            lambda t: locate_topic(t, default="") == dim
+        )
+        sub = frame[mask]
+        fails = int(sub["评测结果"].isin(["错误", "未通过"]).sum())
+        wins = int(sub["评测结果"].isin(["正确", "通过"]).sum())
+        scores[dim] = max(20, min(95, 62 - fails * 8 + wins * 6 + min(len(sub), 3) * 2))
+    return scores
+
+
+def render_radar(scores: dict, title: str) -> None:
+    """雷达图渲染：有 plotly 用雷达图，没有则退化为同数据的条形图。"""
+    if PX_OK:
+        fig = px.line_polar(
+            r=list(scores.values()),
+            theta=list(scores.keys()),
+            line_close=True,
+            range_r=[0, 100],
+            title=title,
+        )
+        fig.update_traces(
+            fill="toself",
+            line_color="#0055ff",
+            fillcolor="rgba(0, 85, 255, 0.12)",
+        )
+        fig.update_layout(
+            template="plotly_white",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(
+                family="Inter, PingFang SC, Microsoft YaHei, sans-serif",
+                size=12,
+                color="#4a4a4a",
+            ),
+            title=dict(text=title, font=dict(size=14, color="#111111")),
+            polar=dict(
+                radialaxis=dict(
+                    range=[0, 100],
+                    gridcolor="#ececec",
+                    tickfont=dict(size=10, color="#9b9b9b"),
+                ),
+                angularaxis=dict(gridcolor="#ececec"),
+            ),
+            margin=dict(l=40, r=40, t=56, b=30),
+        )
+        st.plotly_chart(fig)
+    else:
+        bars = "".join(
+            f'<div class="score-row"><span class="score-name">{html.escape(str(k))}</span>'
+            f'<span class="score-bar"><span style="width:{int(v)}%"></span></span>'
+            f'<span class="score-val">{int(v)}</span></div>'
+            for k, v in scores.items()
+        )
+        st.markdown(
+            f'<div class="lab-block-title">{html.escape(title)}</div>'
+            f'<div class="score-list">{bars}</div>',
+            unsafe_allow_html=True,
+        )
+
+
+def build_student_advice(group: pd.DataFrame) -> list:
+    """基于真实日志生成可执行建议：实验算法、五步卡点、错题主题与资料块引用。"""
+    tips = []
+    asks = int((group["交互类型"] == "提问答疑").sum())
+    exps = int((group["交互类型"] == "图像实验").sum())
+    verifies = group[group["交互类型"] == "理解验证"]
+    fails = int(verifies["评测结果"].eq("未通过").sum())
+    passes = int(verifies["评测结果"].eq("通过").sum())
+    algos = group[group["交互类型"] == "图像实验"]["提问/主题"].astype(str).value_counts()
+    bad = group[group["评测结果"].isin(["错误", "未通过"])]
+    weak = weak_points(group)
+
+    if exps == 0:
+        tips.append(
+            "还没有实验记录：先在「我的实验台」上传一张课堂采图，依次运行灰度化、高斯滤波、Canny、阈值分割各一次，"
+            "让教师端看到你的参数轨迹。"
+        )
+    else:
+        algo_text = "、".join(f"{a} {n} 次" for a, n in algos.items())
+        if "Canny 边缘检测" in algos.index:
+            tips.append(
+                f"已完成 {exps} 次实验（{algo_text}）：下一步固定同一张图，把 Canny 的高斯核从 1 调到 9、"
+                "低阈值再降 30，对比弱边缘与噪点的取舍，并把结论写进笔记。"
+            )
+        else:
+            tips.append(
+                f"已完成 {exps} 次实验（{algo_text}）：补一次 Canny，对比高斯核 1 与 5 时边缘的粗细变化。"
+            )
+
+    if asks == 0:
+        tips.append("还没有主动提问：遇到看不懂的步骤时，先用自己的话说出卡点再向学伴提问，五步导学才会启动。")
+    elif verifies.empty:
+        tips.append(
+            f"提问 {asks} 次但还没有完成理解验证：答完学伴的引导问题才能进入第 4 步，"
+            "下次请用一两句话把你的推断写出来。"
+        )
+    elif fails > 0:
+        weak_text = weak[0] if weak else "相关概念"
+        tips.append(
+            f"理解验证通过 {passes} 次、未通过 {fails} 次：卡点在「理解验证」，"
+            f"建议先复述算法流程图再作答，重点补{weak_text}。"
+        )
+    else:
+        tips.append(
+            f"理解验证 {passes} 次全部通过：可以挑战更难的问题链，例如“为什么非极大值抑制必须放在双阈值之前”。"
+        )
+
+    if weak:
+        ref = find_chunk_ref(weak[0])
+        tip = f"错题集中在「{'、'.join(weak)}」"
+        if len(bad):
+            tip += f"，最近一次错题：{str(bad['提问/主题'].iloc[-1])[:40]}"
+        if ref:
+            tip += f"。请复习{ref}，再回实验台复现一次对应算法。"
+        else:
+            tip += "。建议对照实验台的算法流程图逐步复盘。"
+        tips.append(tip)
+    return tips
 
 
 STAGES = ["知识定位", "认知诊断", "递进提问", "理解验证", "反馈补救"]
@@ -1501,35 +1981,117 @@ ALGO_ORDER = ["灰度化", "高斯滤波", "Canny 边缘检测", "阈值分割"]
 ALGO_INFO = {
     "灰度化": {
         "steps": [
-            ("01", "读取彩色图像", "得到 B、G、R 三个通道"),
-            ("02", "通道加权求和", "Y = 0.299R + 0.587G + 0.114B"),
-            ("03", "输出单通道图", "每个像素只保留亮度"),
+            (
+                "01",
+                "读取彩色图像",
+                "得到 B、G、R 三个通道",
+                "参数：无。图像本身的曝光与对焦决定上限：过曝会丢掉高光细节，失焦会让后续边缘变宽。",
+            ),
+            (
+                "02",
+                "通道加权求和",
+                "Y = 0.299R + 0.587G + 0.114B",
+                "参数：三个通道权重。绿色权重最大，绿色物体在灰度图里更亮；若把蓝色权重调大，蓝色区域会明显变亮。",
+            ),
+            (
+                "03",
+                "输出单通道图",
+                "每个像素只保留亮度",
+                "输出为 0-255 的单值图，后续所有算子都在这张图上计算，计算量降为三通道的三分之一。",
+            ),
         ],
         "principle": "灰度化把三通道颜色压缩成一维亮度。人眼对亮度最敏感，边缘与阈值任务并不需要颜色信息，先转灰度可以减少计算量，也避免颜色差异干扰判断。",
     },
     "高斯滤波": {
         "steps": [
-            ("01", "确定核大小", "如 5×5，核必须为奇数"),
-            ("02", "生成高斯权重", "中心权重最大，向外按距离衰减"),
-            ("03", "邻域加权平均", "抑制噪声，同时保留主要结构"),
+            (
+                "01",
+                "确定核大小",
+                "如 5×5，核必须为奇数",
+                "参数：核 k。调大（3→9）：邻域更宽，噪点消失得更彻底；调小（9→3）：细节保留更多，但噪点会残留。",
+            ),
+            (
+                "02",
+                "生成高斯权重",
+                "中心权重最大，向外按距离衰减",
+                "参数：sigma。调大：权重分布变平，接近均值滤波，画面更糊；调小：几乎只取中心像素，等于几乎不平滑。",
+            ),
+            (
+                "03",
+                "邻域加权平均",
+                "抑制噪声，同时保留主要结构",
+                "对每个像素做一次加权求和，得到平滑后的图像；核越大，参与计算的邻域越大，速度也越慢。",
+            ),
         ],
         "principle": "高斯滤波用一个“中间重、四周轻”的权重窗口对邻域像素加权平均。噪声是随机的高频跳变，被邻域平滑后幅度变小；核越大平滑越强，但边缘也会变糊，所以要在去噪和保边之间取平衡。",
     },
     "Canny 边缘检测": {
         "steps": [
-            ("01", "灰度化", "去除颜色干扰"),
-            ("02", "高斯滤波", "抑制噪声，避免伪边缘"),
-            ("03", "计算梯度", "Sobel 求幅值与方向"),
-            ("04", "非极大值抑制", "只保留梯度方向上的局部最大"),
-            ("05", "双阈值滞后", "弱边缘连接强边缘才保留"),
+            (
+                "01",
+                "原图输入",
+                "读取彩色图像作为 cv2.Canny 的起点",
+                "参数：无。图像本身的清晰度决定边缘质量：失焦使边缘变宽，压缩噪声会直接变成假边缘。",
+            ),
+            (
+                "02",
+                "灰度化",
+                "cvtColor 去掉颜色，只留亮度",
+                "参数：通道权重固定。若目标与背景颜色不同但亮度接近，这一步会丢掉颜色差异，应改用颜色通道分离。",
+            ),
+            (
+                "03",
+                "高斯滤波",
+                "先去噪，避免噪声被梯度放大",
+                "参数：高斯核 k（1→15 的奇数）。调大：假边缘减少，但真实边缘变钝甚至断开；调小：边缘更细，噪点却更容易被当成边缘。",
+            ),
+            (
+                "04",
+                "Sobel 梯度",
+                "分别求 Gx、Gy，合成幅值与方向",
+                "参数：算子核固定 3×3。幅值越大越像边缘；画面整体偏暗对比度低时，可先做直方图均衡再求梯度。",
+            ),
+            (
+                "05",
+                "非极大值抑制",
+                "沿梯度方向只保留局部最大值",
+                "参数：无。它把 2-3 像素宽的粗边压成 1 像素；不做这一步，边缘会成片发白、定位不准。",
+            ),
+            (
+                "06",
+                "双阈值滞后",
+                "高阈值定强边缘，低阈值补连接",
+                "参数：低阈值 low 与高阈值 high。low 调小（100→50）：弱边缘和噪点都被接纳；low 调大（100→150）：边缘容易断裂。high 调大（200→240）：只留最强轮廓、细节丢失；high 调小：噪声混入。经验比例 low : high 约为 1 : 2 到 1 : 2.5。",
+            ),
+            (
+                "07",
+                "输出边缘图",
+                "得到 0/255 的二值边缘图",
+                "参数：无。可把边缘叠加回原图，检查漏检（断裂）与误检（噪点）。",
+            ),
         ],
         "principle": "Canny 追求“又细又准”。先平滑去噪，再用梯度找到灰度变化最快的位置；非极大值抑制把粗边缘细化到一个像素宽；最后用高低双阈值区分确定边缘与候选边缘，避免噪声造成断裂或虚假轮廓。",
     },
     "阈值分割": {
         "steps": [
-            ("01", "灰度化", "把彩色图转为亮度图"),
-            ("02", "设定阈值 T", "如 127，或由 Otsu 自动计算"),
-            ("03", "逐像素二值化", "大于 T 取 255，否则取 0"),
+            (
+                "01",
+                "灰度化",
+                "把彩色图转为亮度图",
+                "参数：通道权重固定。若目标靠颜色区分而非亮度区分，灰度化后会分不开，应先做通道相减。",
+            ),
+            (
+                "02",
+                "设定阈值 T",
+                "如 127，或由 Otsu 自动计算",
+                "参数：T。调低（127→80）：更多暗像素被判成目标，背景容易混入；调高（127→180）：只留最亮区域，暗目标丢失。",
+            ),
+            (
+                "03",
+                "逐像素二值化",
+                "大于 T 取 255，否则取 0",
+                "参数：是否反相。目标比背景更暗时用 THRESH_BINARY_INV，否则前景背景会整体颠倒。",
+            ),
         ],
         "principle": "阈值分割假设目标与背景在亮度上有明显差异。选定阈值后，每个像素只做一次比较，就能把图像分成前景和背景两类。阈值偏低会把背景误判为目标，偏高则会漏掉暗目标，所以阈值直接决定分割质量。",
     },
@@ -1537,13 +2099,14 @@ ALGO_INFO = {
 
 
 def render_algo_info(algo: str) -> None:
-    """渲染算法流程图卡片与本地原理说明。"""
+    """渲染算法流程图卡片：每步含说明与参数调大/调小的效果。"""
     info = ALGO_INFO[algo]
     steps_html = '<span class="stage-arrow">›</span>'.join(
         f'<div class="lab-step"><div class="lab-step-no">{no}</div>'
         f'<div class="lab-step-name">{name}</div>'
-        f'<div class="lab-step-desc">{desc}</div></div>'
-        for no, name, desc in info["steps"]
+        f'<div class="lab-step-desc">{desc}</div>'
+        f'<div class="lab-step-eff">{eff}</div></div>'
+        for no, name, desc, eff in info["steps"]
     )
     st.markdown(
         f'<div class="lab-block-title">算法流程图</div>'
@@ -1563,37 +2126,6 @@ def weak_points(frame: pd.DataFrame) -> list:
         if kp:
             counts[kp] = counts.get(kp, 0) + 1
     return [k for k, _ in sorted(counts.items(), key=lambda item: -item[1])][:2]
-
-
-def build_advice(asks: int, exps: int, accuracy, weak: list) -> list:
-    """规则化生成个性化学习建议，不依赖大模型即可稳定输出。"""
-    tips = []
-    if exps == 0:
-        tips.append("还没有使用「图像实验」：建议上传一张工件图，依次运行灰度化、高斯滤波、Canny 与阈值分割，直观感受参数对结果的影响。")
-    elif exps < 3:
-        tips.append(f"实验操作 {exps} 次，仍偏少：建议固定一张图，每次只改变一个参数（如 Canny 双阈值），记录边缘变化。")
-    else:
-        tips.append(f"实验操作 {exps} 次，动手充分：可以尝试先预测参数改变后的结果，再用实验验证判断。")
-
-    if asks == 0:
-        tips.append("尚无主动提问记录：遇到看不懂的步骤时，先用自己的话描述卡点，再向学伴提问。")
-    elif asks < 3:
-        tips.append(f"提问 {asks} 次：可以围绕“为什么这样做”继续追问，而不只是“怎么做”。")
-    else:
-        tips.append(f"提问 {asks} 次，学习主动性强：建议把多次追问串成问题链，形成完整知识结构。")
-
-    if accuracy is None:
-        tips.append("还没有测验或理解验证记录：完成一次随堂任务，让系统给出针对性的即时反馈。")
-    elif accuracy < 60:
-        tips.append(f"测验正确率 {accuracy}%：先回到基础概念与流程步骤，逐条对照实验现象再作答。")
-    elif accuracy < 80:
-        tips.append(f"测验正确率 {accuracy}%：整体理解到位，注意区分相近算法的适用场景与参数含义。")
-    else:
-        tips.append(f"测验正确率 {accuracy}%，掌握较稳：可以挑战综合题，把多个算法串成完整检测流程。")
-
-    if weak:
-        tips.append("薄弱知识点：" + "、".join(weak) + "。建议在「图像实验」中对照该知识点的流程图逐步复盘。")
-    return tips
 
 
 @st.dialog("使用说明", width="large")
@@ -1625,9 +2157,10 @@ def show_help_dialog() -> None:
 切换到「我的实验台」，上传 jpg / png 图片后：
 
 - 选择灰度化、高斯滤波、Canny 边缘检测或阈值分割；页面左为原图、右为处理结果。
-- 高斯滤波可拖动核大小滑块（奇数，越大越模糊）；Canny 可分别调低、高双阈值；阈值分割可调二值化阈值。
-- 下方会同步展示该算法的步骤流程卡片与通俗原理；点击「让 AI 结合当前参数解释」可让大模型针对你当前的参数生成补充说明，未配置 API Key 时自动使用本地讲解。
-- 点击「记录本次实验」会把算法、参数与图像尺寸写入学习日志，教师端即可看到你的操作次数。
+- 高斯滤波可拖动核大小滑块（奇数，越大越模糊）；Canny 可调高斯核与低、高双阈值；阈值分割可调二值化阈值。
+- Canny 会额外展示灰度化、高斯滤波、Sobel 梯度幅值与边缘图四张中间过程图，并与上方流程图一一对应。
+- 下方会同步展示该算法的步骤流程卡片（每步含通俗解释与参数调大/调小的效果）与通俗原理；点击「让 AI 结合当前参数解释」可让大模型针对你当前的参数生成补充说明，未配置 API Key 时自动使用本地讲解。
+- 实验会自动记录：每换一种算法或一组参数，就把算法、参数与图像尺寸写入学习日志，教师端即可看到你的操作次数与参数轨迹。
 
 **4. 完成我的任务**
 切换到「我的任务」，展开老师布置的题目，在输入框写下答案或解题思路，点击「提交给老师」即可获得即时批改，批改结果同时写入学习日志。
@@ -1677,7 +2210,7 @@ def new_session() -> str:
     st.session_state.sessions[sid] = []
     st.session_state.session_titles[sid] = "新对话"
     st.session_state.current_session = sid
-    st.session_state.agent_stage = 0
+    agent_ctx(sid)  # 新会话的五步状态独立初始化，不会继承上一个会话
     return sid
 
 
@@ -1695,29 +2228,63 @@ LOG_FILE = "student_records.csv"
 ensure_log_schema()
 
 # ================= 5. 自动读取本地知识库 =================
-if not st.session_state.chunks:
-    folder_path = "knowledge_base"
-    all_text = ""
-    if os.path.exists(folder_path):
-        for filename in os.listdir(folder_path):
-            if filename.endswith((".md", ".txt")):
-                with open(os.path.join(folder_path, filename), "r", encoding="utf-8") as f:
-                    all_text += f.read() + "\n"
+# 章节标题识别：Markdown 标题行，或“第X章 / 4.1 小节名”这类教材标题（不把“1. 步骤”当标题）
+HEADING_PATTERN = re.compile(
+    r"^(#{1,6}\s*.+|第\s*[一二三四五六七八九十百\d]+\s*[章节].*|\d+\.\d+(\.\d+)?[\.、\s].{0,40})$"
+)
 
-        sentences = re.split(r"(?<=[。！？\n])", all_text.encode("utf-8", "ignore").decode("utf-8"))
+
+def is_heading(line: str) -> bool:
+    text = str(line or "").strip()
+    if not text or len(text) > 45:
+        return False
+    if text.startswith("#"):
+        return True
+    return bool(HEADING_PATTERN.match(text)) and not text.endswith(("。", "！", "？", "，"))
+
+
+if not st.session_state.chunks or "chunk_meta" not in st.session_state:
+    folder_path = "knowledge_base"
+    files = []
+    if os.path.exists(folder_path):
+        files = [f for f in sorted(os.listdir(folder_path)) if f.endswith((".md", ".txt"))]
+
+    chunks, sources, metas = [], [], []
+
+    def _push_chunk(body: str, filename: str, section: str) -> None:
+        chunks.append(body)
+        sources.append(filename)
+        metas.append({"source": filename, "section": section})
+
+    for filename in files:
+        with open(os.path.join(folder_path, filename), "r", encoding="utf-8") as f:
+            text = f.read().encode("utf-8", "ignore").decode("utf-8")
+        current_section = os.path.splitext(filename)[0]
         current_chunk = ""
-        for sentence in sentences:
+        for sentence in re.split(r"(?<=[。！？\n])", text):
             sentence = sentence.strip()
             if not sentence:
+                continue
+            if is_heading(sentence):
+                # 遇到新标题：先结束上一个资料块，再记录章节名
+                if current_chunk:
+                    _push_chunk(current_chunk, filename, current_section)
+                    current_chunk = ""
+                current_section = sentence.lstrip("#").strip()
                 continue
             if len(current_chunk) + len(sentence) <= 600:
                 current_chunk += sentence
             else:
                 if current_chunk:
-                    st.session_state.chunks.append(current_chunk)
+                    _push_chunk(current_chunk, filename, current_section)
                 current_chunk = sentence
         if current_chunk:
-            st.session_state.chunks.append(current_chunk)
+            _push_chunk(current_chunk, filename, current_section)
+
+    st.session_state.chunks = chunks
+    # 记录每个资料块的来源文件与所属章节，便于引用「资料块 N（文件 · 章节）」
+    st.session_state.chunk_sources = sources
+    st.session_state.chunk_meta = metas
 
 # ================= 6. 顶部导航栏 =================
 st.markdown(
@@ -1794,14 +2361,13 @@ if st.session_state.view == "student":
     if st.session_state.student_tab == "chat":
         sid = st.session_state.current_session
         msgs = st.session_state.sessions[sid]
-        stage = st.empty()
+        ctx = agent_ctx(sid)
+        stage_slot = st.empty()
 
         with st.container(key="composer"):
             user_input = st.chat_input("给学伴发送消息，例如：Canny 为什么要先高斯滤波？")
             if not msgs:
                 quick_hints()
-
-        agent_stage = st.session_state.get("agent_stage", 0)
 
         if user_input:
             is_first = len(msgs) == 0
@@ -1810,99 +2376,91 @@ if st.session_state.view == "student":
                 title = user_input[:10] + ("…" if len(user_input) > 10 else "")
                 st.session_state.session_titles[sid] = title
 
-            verifying = agent_stage in (4, 5)
-
-            if verifying:
-                # 第 4 步：理解验证
+            # 只有已经提出过引导问题（第 3 步）之后，学生的回答才进入理解验证
+            if ctx["stage"] in (3, 4, 5) and ctx["question"]:
+                # 第 4 步：理解验证（本地严格判定为准，大模型只能补充理由或降级）
+                ctx["stage"] = 4
                 with st.spinner("学伴正在验证你的理解..."):
-                    topic_now = st.session_state.get("agent_topic") or locate_topic(user_input)
-                    passed, feedback = judge_local(topic_now, user_input)
+                    topic_now = ctx["topic"] or locate_topic(user_input)
+                    passed, feedback = judge_local(topic_now, user_input, ctx["question"])
 
                     if API_KEY:
                         judge = api_chat(
-                            "你是《机器视觉》课程助教，请判定学生对知识点的理解是否到位。\n"
+                            "你是《机器视觉》课程助教，请严格判定学生对知识点的理解是否到位。\n"
                             f"【知识点】{topic_now}：{TOPIC_NOTES.get(topic_now, '')}\n"
-                            f"【引导问题】{st.session_state.get('agent_question', '')}\n"
+                            f"【引导问题】{ctx['question']}\n"
+                            f"【本题必须命中的要点】{'；'.join(TOPIC_KEYPOINTS.get(topic_now, []))}\n"
                             f"【学生回答】{user_input}\n\n"
-                            "第一行只输出 PASS 或 FAIL；第二行起用不超过 100 字给出评语，"
-                            "若 FAIL 要指出缺少的关键点。不要使用表情符号。",
+                            "判定规则：回答是乱码、过短（如“不知道”“不清楚”）、答非所问，"
+                            "或没有命中上面任何一个要点，一律判 FAIL；"
+                            "只有明确讲清要点之间的因果关系才能判 PASS。\n"
+                            "第一行只输出 PASS 或 FAIL；第二行起用不超过 80 字给出理由，"
+                            "FAIL 时必须说明缺了哪个要点。不要使用表情符号。",
                             temperature=0.1,
                         )
                         if judge:
                             lines = judge.splitlines()
                             head = lines[0].strip().upper()
                             body = "\n".join(lines[1:]).strip()
-                            if head.startswith("PASS"):
-                                passed = True
-                            elif head.startswith("FAIL"):
+                            if head.startswith("FAIL") and passed:
+                                # 大模型认为不达标：降级为未通过，避免误判通过
                                 passed = False
-                            if (head.startswith("PASS") or head.startswith("FAIL")) and body:
-                                feedback = body
+                                feedback = body or "回答尚未达到本题的要点要求，本轮不能判为通过。"
+                            # 本地判定不达标时保持未通过，避免出现“通过 + 建议补充”的矛盾
+
+                    ref = find_chunk_ref(topic_now, user_input)
+                    ref_tail = f"\n\n参考：{ref}" if ref else ""
 
                     if passed:
-                        # 第 5 步：反馈补救（通过后的巩固反馈）
                         reply = (
-                            f"**理解验证** ｜ 通过\n\n{feedback}\n\n"
-                            "**反馈补救** ｜ 巩固\n\n"
-                            f"请再复述一遍这条主线：{TOPIC_NOTES.get(topic_now, '')}。"
-                            "然后试着用一句话向同学解释：为什么这一步不能省略。"
+                            f"**理解验证** ｜ 通过\n\n{feedback}{ref_tail}\n\n"
+                            "**本轮完成** ｜ 五步闭环已走完\n\n"
+                            f"你已经把这条机制串起来了。继续挑战：{CHALLENGE_QUESTIONS.get(topic_now, '')}"
                         )
-                        st.session_state.agent_stage = 6
+                        ctx.update({"stage": 6, "tries": 0})
+                        log_record("理解验证", topic_now, user_input, "通过")
                     else:
+                        ctx["tries"] = int(ctx.get("tries", 0)) + 1
                         reply = (
                             f"**理解验证** ｜ 未通过\n\n{feedback}\n\n"
-                            "**反馈补救** ｜ 回到主线\n\n"
-                            f"先复盘：{TOPIC_NOTES.get(topic_now, '')}。\n\n"
-                            "再对照算法流程图找出你遗漏的那一步，然后重新回答上面的引导问题。"
+                            "**反馈补救** ｜ 先补齐缺失知识\n\n"
+                            f"{remedy_block(topic_now, ctx['question'])}\n\n"
+                            "完成后我会再验证一次；这次要先讲清因果，只写名词不算通过。"
                         )
-                        st.session_state.agent_stage = 5
+                        ctx["stage"] = 5
+                        log_record("理解验证", topic_now, user_input, "未通过")
 
                     msgs.append({"role": "assistant", "content": reply})
-                    log_record("理解验证", topic_now, user_input, "通过" if passed else "未通过")
             else:
-                # 第 1~3 步：知识定位 → 认知诊断 → 递进提问
+                # 第 1~3 步：知识定位 → 认知诊断 → 递进提问（到此即停，等学生回答）
                 with st.spinner("学伴正在定位知识点..."):
                     topic_now = locate_topic(user_input)
                     level, diag_text = diagnose_question(user_input)
-
-                    relevant_chunks = [chunk for chunk in st.session_state.chunks if user_input in chunk][:2]
-                    if not relevant_chunks:
-                        relevant_chunks = st.session_state.chunks[:2]
-                    context = "\n\n".join(
-                        [f"【资料块{i + 1}】：{chunk}" for i, chunk in enumerate(relevant_chunks)]
-                    ) or "本地知识库暂无匹配资料。"
-
-                    guide = None
-                    if API_KEY:
-                        guide = api_chat(
-                            "你是苏格拉底式 AI 学伴，负责《机器视觉》课程。\n"
-                            f"【知识点】{topic_now}：{TOPIC_NOTES.get(topic_now, '')}\n"
-                            f"【学生问题】{user_input}\n"
-                            f"【参考资料】{context}\n\n"
-                            "请先用一句话点明问题属于哪个知识点，再提出 1 个由浅入深的具体问题，"
-                            "引导学生自己推导答案。不要直接给出结论；不超过 120 字；"
-                            "不使用标题；不使用表情符号。",
-                            temperature=0.5,
-                        )
-                    if not guide:
-                        guide = local_guide(topic_now, user_input)
+                    guide = scaffold_guide(topic_now, user_input)
+                    ref = find_chunk_ref(topic_now, user_input)
+                    ref_line = f"\n\n参考：{ref}，可先翻到这一块对照阅读。" if ref else ""
 
                     reply = (
                         f"**知识定位** ｜ {topic_now}\n\n"
                         f"该问题落在「{TOPIC_NOTES.get(topic_now, '')}」这条主线上。\n\n"
                         f"**认知诊断** ｜ {level}\n\n{diag_text}\n\n"
-                        f"**递进提问**\n\n{guide}"
+                        f"**递进提问**\n\n{guide}{ref_line}\n\n"
+                        "本轮先停在第 3 步：请先回答上面的小问题，再进入理解验证。"
                     )
                     msgs.append({"role": "assistant", "content": reply})
-                    st.session_state.agent_topic = topic_now
-                    st.session_state.agent_question = guide
-                    st.session_state.agent_stage = 4
+                    ctx.update(
+                        {
+                            "stage": 3,
+                            "topic": topic_now,
+                            "question": extract_question(guide),
+                            "tries": 0,
+                        }
+                    )
                     log_record("提问答疑", user_input, reply, "待跟踪")
 
-        with stage.container():
-            agent_stage = st.session_state.get("agent_stage", 0)
-            if agent_stage:
-                render_stagebar(agent_stage)
+        with stage_slot.container():
+            if ctx["stage"]:
+                render_stagebar(ctx["stage"])
             if not msgs:
                 hero("有什么可以帮您？")
             else:
@@ -1966,27 +2524,33 @@ if st.session_state.view == "student":
                     if algo == "高斯滤波":
                         ksize = st.slider("高斯核大小（奇数，越大越模糊）", 1, 31, 5, step=2)
                     elif algo == "Canny 边缘检测":
-                        col_a, col_b = st.columns(2)
-                        low = col_a.slider("低阈值", 0, 255, 100)
-                        high = col_b.slider("高阈值", 0, 255, 200)
+                        col_a, col_b, col_c = st.columns(3)
+                        ksize = col_a.slider("高斯核 k（奇数）", 1, 15, 5, step=2)
+                        low = col_b.slider("低阈值", 0, 255, 100)
+                        high = col_c.slider("高阈值", 0, 255, 200)
                     elif algo == "阈值分割":
                         thresh = st.slider("二值化阈值", 0, 255, 127)
 
+                    k = ksize if ksize % 2 == 1 else ksize + 1
                     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+                    blurred = cv2.GaussianBlur(gray, (k, k), 0)
+                    grad_show = None
                     if algo == "灰度化":
                         result = gray
                     elif algo == "高斯滤波":
-                        k = ksize if ksize % 2 == 1 else ksize + 1
                         result = cv2.cvtColor(cv2.GaussianBlur(bgr, (k, k), 0), cv2.COLOR_BGR2RGB)
                     elif algo == "Canny 边缘检测":
-                        result = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), low, high)
+                        gx = cv2.Sobel(blurred, cv2.CV_32F, 1, 0, ksize=3)
+                        gy = cv2.Sobel(blurred, cv2.CV_32F, 0, 1, ksize=3)
+                        grad_show = cv2.convertScaleAbs(cv2.magnitude(gx, gy))
+                        result = cv2.Canny(blurred, low, high)
                     else:
                         _, result = cv2.threshold(gray, thresh, 255, cv2.THRESH_BINARY)
 
                     if algo == "高斯滤波":
                         param_text = f"核 {k}×{k}"
                     elif algo == "Canny 边缘检测":
-                        param_text = f"{low} / {high}"
+                        param_text = f"核 {k} · 阈值 {low}/{high}"
                     elif algo == "阈值分割":
                         param_text = f"T = {thresh}"
                     else:
@@ -2002,6 +2566,31 @@ if st.session_state.view == "student":
                             f'<div class="lab-cap">处理结果 · {algo}</div>', unsafe_allow_html=True
                         )
                         st.image(result, width="stretch", clamp=True)
+
+                    if algo == "Canny 边缘检测" and grad_show is not None:
+                        st.markdown(
+                            '<div class="lab-block-title">中间过程（与上方流程图一一对应）</div>',
+                            unsafe_allow_html=True,
+                        )
+                        m1, m2, m3, m4 = st.columns(4)
+                        with m1:
+                            st.markdown('<div class="lab-cap">02 灰度化</div>', unsafe_allow_html=True)
+                            st.image(gray, width="stretch", clamp=True)
+                        with m2:
+                            st.markdown(
+                                f'<div class="lab-cap">03 高斯滤波 · k={k}</div>',
+                                unsafe_allow_html=True,
+                            )
+                            st.image(blurred, width="stretch", clamp=True)
+                        with m3:
+                            st.markdown('<div class="lab-cap">04 Sobel 梯度幅值</div>', unsafe_allow_html=True)
+                            st.image(grad_show, width="stretch", clamp=True)
+                        with m4:
+                            st.markdown(
+                                '<div class="lab-cap">07 边缘图 · NMS+双阈值</div>',
+                                unsafe_allow_html=True,
+                            )
+                            st.image(result, width="stretch", clamp=True)
 
                     st.markdown(
                         f'<div class="stat-grid">'
@@ -2020,32 +2609,39 @@ if st.session_state.view == "student":
 
                     render_algo_info(algo)
 
-                    b1, b2 = st.columns(2)
-                    with b1:
-                        if st.button("让 AI 结合当前参数解释", key="lab_ai"):
-                            if not API_KEY:
-                                notice("未配置 API Key，已展示上方本地原理讲解。", "warn")
-                            else:
-                                with st.spinner("AI 正在生成解释..."):
-                                    text = api_chat(
-                                        f"用通俗语言向高职学生解释 OpenCV 的{algo}。"
-                                        f"当前参数：{param_text}。请结合参数变化说明结果会怎样改变，"
-                                        "120 字以内，不使用表情符号。",
-                                        temperature=0.5,
-                                    )
-                                    if text:
-                                        st.session_state.lab_ai_text = text
-                                    else:
-                                        notice("AI 解释生成失败，请参考上方本地原理。", "warn")
-                    with b2:
-                        if st.button("记录本次实验", key="lab_log"):
-                            log_record(
-                                "图像实验",
-                                algo,
-                                f"{uploaded.name} · {param_text} · {bgr.shape[1]}×{bgr.shape[0]}",
-                                "完成",
-                            )
-                            notice("实验记录已写入学习日志，教师端可见。", "ok")
+                    # 自动记录：同一张图 + 同一算法 + 同一参数只写一次，避免重复刷屏
+                    if "lab_logged" not in st.session_state:
+                        st.session_state.lab_logged = set()
+                    log_key = f"{uploaded.name}|{algo}|{param_text}|{bgr.shape[1]}x{bgr.shape[0]}"
+                    if log_key not in st.session_state.lab_logged:
+                        log_record(
+                            "图像实验",
+                            algo,
+                            f"{uploaded.name} · {param_text} · {bgr.shape[1]}×{bgr.shape[0]}",
+                            "完成",
+                        )
+                        st.session_state.lab_logged.add(log_key)
+                    st.markdown(
+                        '<div class="lab-auto-log">实验已自动记录：算法、参数与图像尺寸会写入学习日志，'
+                        f'教师端学情诊断可直接看到（本次：{html.escape(algo)} · {html.escape(param_text)}）。</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                    if st.button("让 AI 结合当前参数解释", key="lab_ai"):
+                        if not API_KEY:
+                            notice("未配置 API Key，已展示上方本地原理讲解。", "warn")
+                        else:
+                            with st.spinner("AI 正在生成解释..."):
+                                text = api_chat(
+                                    f"用通俗语言向高职学生解释 OpenCV 的{algo}。"
+                                    f"当前参数：{param_text}。请结合参数变化说明结果会怎样改变，"
+                                    "120 字以内，不使用表情符号。",
+                                    temperature=0.5,
+                                )
+                                if text:
+                                    st.session_state.lab_ai_text = text
+                                else:
+                                    notice("AI 解释生成失败，请参考上方本地原理。", "warn")
 
                     ai_text = st.session_state.get("lab_ai_text", "")
                     if ai_text:
@@ -2251,148 +2847,197 @@ else:
     if df is None or df.empty:
         notice("暂无学生数据，请让学生端先进行几次提问、实验和测验。")
     else:
-        ask_mask = df["交互类型"] == "提问答疑"
-        exp_mask = df["交互类型"] == "图像实验"
-        quiz = df[df["交互类型"].isin(["完成作业", "理解验证"])]
-        judged = quiz[quiz["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
-        accuracy = round(judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1) if len(judged) else 0.0
-        student_count = df["学号"].astype(str).nunique()
+        # 归一化学号与姓名，构造学生下拉列表
+        records = df.copy()
+        records["学号"] = records["学号"].fillna("").astype(str).str.strip()
+        records["姓名"] = records["姓名"].fillna("").astype(str).str.strip()
+        records = records[records["学号"] != ""]
 
-        st.markdown(
-            f'<div class="stat-grid">'
-            f'<div class="stat-card"><div class="stat-label">学习记录</div>'
-            f'<div class="stat-value">{len(df)}</div><div class="stat-note">条日志</div></div>'
-            f'<div class="stat-card"><div class="stat-label">参与学生</div>'
-            f'<div class="stat-value">{student_count}</div><div class="stat-note">人</div></div>'
-            f'<div class="stat-card"><div class="stat-label">提问次数</div>'
-            f'<div class="stat-value">{int(ask_mask.sum())}</div><div class="stat-note">次对话提问</div></div>'
-            f'<div class="stat-card"><div class="stat-label">实验操作</div>'
-            f'<div class="stat-value">{int(exp_mask.sum())}</div><div class="stat-note">次图像实验</div></div>'
-            f'<div class="stat-card"><div class="stat-label">测验正确率</div>'
-            f'<div class="stat-value">{accuracy}%</div><div class="stat-note">作业与理解验证</div></div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
+        if records.empty:
+            notice("暂无可用的学号记录，请让学生端重新登录并产生学习记录。")
+        else:
+            pairs = records.groupby("学号")["姓名"].apply(
+                lambda s: next((x for x in reversed(list(s)) if x), "未署名")
+            )
+            scope_options = ["班级总览"] + [f"{name} · {sid}" for sid, name in pairs.items()]
+            if st.session_state.get("teacher_scope") not in scope_options:
+                st.session_state.teacher_scope = scope_options[0]
+            scope = st.selectbox(
+                "查看范围",
+                scope_options,
+                key="teacher_scope",
+                help="选择「班级总览」查看全班汇总，或选择具体学生只看他个人的记录。",
+            )
 
-        st.markdown(
-            '<div class="list-sub" style="margin:6px 0 8px">最近 5 条学习记录</div>',
-            unsafe_allow_html=True,
-        )
-        st.dataframe(df.tail(5))
+            is_single = scope != "班级总览"
+            if is_single:
+                sel_sid = scope.split(" · ")[-1].strip()
+                cur = records[records["学号"] == sel_sid]
+                sel_name = pairs.get(sel_sid, "未署名")
+            else:
+                cur = records
+                sel_name = ""
 
-        if st.button("生成学情雷达图"):
-            with st.spinner("AI 认知诊断专家正在分析数据..."):
-                scores = None
-                if API_KEY:
-                    result_text = api_chat(
-                        f"根据以下学习日志：\n{df.tail(200).to_string(index=False)}\n\n"
-                        "请对学生在以下几个维度的掌握度打分（0-100分）："
-                        "图像基础、边缘提取、缺陷检测、三维重构。\n"
-                        "请【严格】只输出一个 JSON 格式，不要有其他废话，格式如下：\n"
-                        '{"图像基础": 80, "边缘提取": 60, "缺陷检测": 45, "三维重构": 30}',
-                        temperature=0.1,
-                    )
-                    if result_text:
-                        try:
-                            json_str = result_text[result_text.find("{"):result_text.rfind("}") + 1]
-                            scores = json.loads(json_str)
-                        except Exception:
-                            scores = None
+            asks = int((cur["交互类型"] == "提问答疑").sum())
+            exps = int((cur["交互类型"] == "图像实验").sum())
+            verifies = cur[cur["交互类型"] == "理解验证"]
+            fails = int(verifies["评测结果"].eq("未通过").sum())
+            wins = int(verifies["评测结果"].eq("通过").sum())
+            quiz = cur[cur["交互类型"].isin(["完成作业", "理解验证"])]
+            judged = quiz[quiz["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+            accuracy = (
+                round(judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
+                if len(judged)
+                else 0.0
+            )
 
-                if not scores:
-                    # 本地兜底：按失败与通过次数估算掌握度
-                    dims = ["图像基础", "边缘提取", "缺陷检测", "三维重构"]
-                    scores = {}
-                    for dim in dims:
-                        sub = df[df["提问/主题"].fillna("").astype(str).apply(lambda t: locate_topic(t, default="") == dim)]
-                        fails = int(sub["评测结果"].isin(["错误", "未通过"]).sum())
-                        wins = int(sub["评测结果"].isin(["正确", "通过"]).sum())
-                        scores[dim] = max(20, min(95, 65 - fails * 6 + wins * 4))
+            if is_single:
+                st.markdown(
+                    f'<div class="list-sub" style="margin:2px 0 10px">'
+                    f'当前查看：{html.escape(sel_name)} · 学号 {html.escape(sel_sid)}'
+                    f'　（仅统计该生的学习记录）</div>',
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    f'<div class="stat-grid">'
+                    f'<div class="stat-card"><div class="stat-label">提问次数</div>'
+                    f'<div class="stat-value">{asks}</div><div class="stat-note">次对话提问</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">实验操作</div>'
+                    f'<div class="stat-value">{exps}</div><div class="stat-note">次图像实验</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">测验正确率</div>'
+                    f'<div class="stat-value">{accuracy}%</div><div class="stat-note">作业与理解验证</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">理解验证</div>'
+                    f'<div class="stat-value">{wins} / {wins + fails}</div>'
+                    f'<div class="stat-note">通过 / 作答</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">学习记录</div>'
+                    f'<div class="stat-value">{len(cur)}</div><div class="stat-note">条日志</div></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    f'<div class="stat-grid">'
+                    f'<div class="stat-card"><div class="stat-label">学习记录</div>'
+                    f'<div class="stat-value">{len(cur)}</div><div class="stat-note">条日志</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">参与学生</div>'
+                    f'<div class="stat-value">{cur["学号"].nunique()}</div><div class="stat-note">人</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">提问次数</div>'
+                    f'<div class="stat-value">{asks}</div><div class="stat-note">次对话提问</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">实验操作</div>'
+                    f'<div class="stat-value">{exps}</div><div class="stat-note">次图像实验</div></div>'
+                    f'<div class="stat-card"><div class="stat-label">测验正确率</div>'
+                    f'<div class="stat-value">{accuracy}%</div><div class="stat-note">作业与理解验证</div></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
 
-                if PX_OK:
-                    fig = px.line_polar(
-                        r=list(scores.values()),
-                        theta=list(scores.keys()),
-                        line_close=True,
-                        range_r=[0, 100],
-                        title="班级知识点掌握度雷达图",
-                    )
-                    fig.update_traces(
-                        fill="toself",
-                        line_color="#0055ff",
-                        fillcolor="rgba(0, 85, 255, 0.12)",
-                    )
-                    fig.update_layout(
-                        template="plotly_white",
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                        font=dict(
-                            family="Inter, PingFang SC, Microsoft YaHei, sans-serif",
-                            size=12,
-                            color="#4a4a4a",
-                        ),
-                        title=dict(
-                            text="班级知识点掌握度雷达图",
-                            font=dict(size=14, color="#111111"),
-                        ),
-                        polar=dict(
-                            radialaxis=dict(
-                                range=[0, 100],
-                                gridcolor="#ececec",
-                                tickfont=dict(size=10, color="#9b9b9b"),
-                            ),
-                            angularaxis=dict(gridcolor="#ececec"),
-                        ),
-                        margin=dict(l=40, r=40, t=56, b=30),
-                    )
-                    st.plotly_chart(fig)
-                else:
-                    # 未安装 plotly：用本地条形图展示同样的掌握度数据
-                    bars = "".join(
-                        f'<div class="score-row"><span class="score-name">{html.escape(str(k))}</span>'
-                        f'<span class="score-bar"><span style="width:{int(v)}%"></span></span>'
-                        f'<span class="score-val">{int(v)}</span></div>'
-                        for k, v in scores.items()
-                    )
-                    st.markdown(
-                        '<div class="lab-block-title">班级知识点掌握度</div>'
-                        f'<div class="score-list">{bars}</div>',
-                        unsafe_allow_html=True,
-                    )
+            # 五步卡点统计：前三步按提问次数计，理解验证按作答数计，反馈补救按未通过数计
+            stage_pairs = [
+                ("知识定位", asks),
+                ("认知诊断", asks),
+                ("递进提问", asks),
+                ("理解验证", int(len(verifies))),
+                ("反馈补救", fails),
+            ]
+            st.markdown(
+                '<div class="lab-block-title">五步递进式导学卡点</div>'
+                '<div class="stage-mini">'
+                + "".join(
+                    f'<div class="stage-mini-item"><div class="stage-mini-name">{name}</div>'
+                    f'<div class="stage-mini-value">{value}</div></div>'
+                    for name, value in stage_pairs
+                )
+                + "</div>"
+                '<div class="advice-meta" style="margin-top:2px">计数口径：前三步按提问次数，'
+                "理解验证按作答次数，反馈补救按未通过次数。</div>",
+                unsafe_allow_html=True,
+            )
 
-        st.markdown('<div class="lab-block-title">个性化学习建议</div>', unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="list-sub" style="margin:14px 0 8px">最近 {min(len(cur), 8)} 条学习记录</div>',
+                unsafe_allow_html=True,
+            )
+            st.dataframe(cur.tail(8))
 
-        for sid_val, group in df.groupby("学号", dropna=True):
-            sid_text = str(sid_val).strip()
-            if not sid_text:
-                continue
-            names = group["姓名"].dropna().astype(str)
-            name = names.iloc[-1] if len(names) else "未署名"
-            asks = int((group["交互类型"] == "提问答疑").sum())
-            exps = int((group["交互类型"] == "图像实验").sum())
-            q_group = group[group["交互类型"].isin(["完成作业", "理解验证"])]
-            q_judged = q_group[q_group["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
-            acc = round(q_judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1) if len(q_judged) else None
-            weak = weak_points(group)
-            tips = build_advice(asks, exps, acc, weak)
-
-            acc_text = f"{acc}%" if acc is not None else "暂无"
+            # 错题知识点
+            weak = weak_points(cur)
+            bad = cur[cur["评测结果"].isin(["错误", "未通过"])]
             tags = "".join(f'<span class="tag">{html.escape(w)}</span>' for w in weak)
             if not tags:
                 tags = '<span class="tag tag-ok">暂无明显薄弱点</span>'
-            tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
-
+            bad_lines = "".join(
+                f'<div class="advice-meta">· {html.escape(str(topic)[:46])}'
+                f'（{html.escape(str(result))}）</div>'
+                for topic, result in zip(bad["提问/主题"].tail(5), bad["评测结果"].tail(5))
+            )
+            if not bad_lines:
+                bad_lines = '<div class="advice-meta">暂无错题记录，继续保持。</div>'
             st.markdown(
-                f'<div class="advice-card">'
-                f'<div class="advice-name">{html.escape(name)}'
-                f'<span style="font-size:12px;color:#a0a0a0;font-weight:400"> · 学号 {html.escape(sid_text)}</span>'
-                f"</div>"
-                f'<div class="advice-meta">提问 {asks} 次 · 实验 {exps} 次 · 测验正确率 {acc_text}</div>'
-                f'<div style="margin-bottom:10px">{tags}</div>'
-                f'<ul class="advice-list">{tip_html}</ul>'
-                f"</div>",
+                f'<div class="lab-block-title">错题知识点</div>'
+                f'<div style="margin-bottom:8px">{tags}</div>'
+                f"{bad_lines}",
                 unsafe_allow_html=True,
             )
+
+            render_radar(
+                radar_scores(cur),
+                f"{sel_name} 个人掌握度雷达图" if is_single else "班级知识点掌握度雷达图",
+            )
+
+            st.markdown('<div class="lab-block-title">个性化学习建议</div>', unsafe_allow_html=True)
+
+            if is_single:
+                tips = build_student_advice(cur)
+                tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
+                acc_text = f"{accuracy}%"
+                st.markdown(
+                    f'<div class="advice-card">'
+                    f'<div class="advice-name">{html.escape(sel_name)}'
+                    f'<span style="font-size:12px;color:#a0a0a0;font-weight:400">'
+                    f' · 学号 {html.escape(sel_sid)}</span></div>'
+                    f'<div class="advice-meta">提问 {asks} 次 · 实验 {exps} 次 · '
+                    f'测验正确率 {acc_text} · 反馈补救 {fails} 次</div>'
+                    f'<div style="margin-bottom:10px">{tags}</div>'
+                    f'<ul class="advice-list">{tip_html}</ul>'
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                for sid_val, group in cur.groupby("学号"):
+                    sid_text = str(sid_val).strip()
+                    if not sid_text:
+                        continue
+                    name = pairs.get(sid_text, "未署名")
+                    g_asks = int((group["交互类型"] == "提问答疑").sum())
+                    g_exps = int((group["交互类型"] == "图像实验").sum())
+                    g_ver = group[group["交互类型"] == "理解验证"]
+                    g_q = group[group["交互类型"].isin(["完成作业", "理解验证"])]
+                    g_judged = g_q[g_q["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+                    g_acc = (
+                        round(g_judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
+                        if len(g_judged)
+                        else None
+                    )
+                    g_weak = weak_points(group)
+                    g_tags = "".join(f'<span class="tag">{html.escape(w)}</span>' for w in g_weak)
+                    if not g_tags:
+                        g_tags = '<span class="tag tag-ok">暂无明显薄弱点</span>'
+                    tip_html = "".join(
+                        f"<li>{html.escape(t)}</li>" for t in build_student_advice(group)
+                    )
+                    acc_text = f"{g_acc}%" if g_acc is not None else "暂无"
+                    st.markdown(
+                        f'<div class="advice-card">'
+                        f'<div class="advice-name">{html.escape(name)}'
+                        f'<span style="font-size:12px;color:#a0a0a0;font-weight:400">'
+                        f' · 学号 {html.escape(sid_text)}</span></div>'
+                        f'<div class="advice-meta">提问 {g_asks} 次 · 实验 {g_exps} 次 · '
+                        f'测验正确率 {acc_text} · 理解验证 {len(g_ver)} 次</div>'
+                        f'<div style="margin-bottom:10px">{g_tags}</div>'
+                        f'<ul class="advice-list">{tip_html}</ul>'
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
 
 # ================= 9. 左侧历史会话侧边栏（最后渲染，保证标题实时更新） =================
 if st.session_state.get("student_id"):
@@ -2426,5 +3071,5 @@ if st.session_state.get("student_id"):
                 st.session_state.current_session = sid
                 st.session_state.view = "student"
                 st.session_state.student_tab = "chat"
-                st.session_state.agent_stage = 0
+                agent_ctx(sid)  # 恢复该会话自己的五步阶段，互不串台
                 st.rerun()
