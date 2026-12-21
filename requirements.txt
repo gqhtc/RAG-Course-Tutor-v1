@@ -5,7 +5,8 @@ numpy>=1.24
 requests>=2.28
 
 # 实验台图像处理（缺少时实验台提示，其余功能不受影响）
-opencv-python>=4.8
+# 用 headless 版：应用只做图像计算、不调用 imshow 等 GUI 接口，云端部署时 headless 不会因缺 libGL 而装失败
+opencv-python-headless>=4.8
 
 # 雷达图（缺少时自动降级为本地条形图）
 plotly>=5.18
