@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# 密钥与本地配置
+.streamlit/secrets.toml
+
+# 运行时生成
+messages.json
+verify_events.csv
+topics.json
+evidence.csv
+*.log
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
