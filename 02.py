@@ -3719,9 +3719,10 @@ DEMO_TEACHER_NAME_EN = "Li Si"
 DEMO_ROSTER = [
     "2023401", "2023402", "2023403", "2023404", "2023405",
     "2023406", "2023407", "2023408", "2023409", "2023410",
+    "2023411", "2023412", "2023413", "2023414", "2023415",
 ]
 # student_records.csv 的种子行数（含表头）：演示复位时按此截断，超出的都是演示过程中新产生的记录
-SEED_LOG_LINES = 202
+SEED_LOG_LINES = 302
 # 种子数据覆盖的学科：复位与一键演示时把这批学生同时挂到这几门课下，教师切学科都能看到看板
 DEMO_COURSES = ["机器视觉", "高等数学", "数据结构"]
 
@@ -3799,6 +3800,8 @@ def teacher_label(tid: str) -> str:
         return tr("未绑定", "Not bound")
     name = teacher_name_of(tid)
     if lang() == "en":
+        # 演示身份在英文界面下换成对应的英文姓名，避免姓名列里混入汉字
+        name = {DEMO_TEACHER_NAME: "Demo teacher", DEMO_TEACHER_NAME_ZH: DEMO_TEACHER_NAME_EN}.get(name, name)
         return f"{name} (ID {tid})" if name else f"ID {tid}"
     return f"{name}（工号 {tid}）" if name else f"工号 {tid}"
 
@@ -5079,6 +5082,85 @@ def _diagnose_en(q: str):
     return label, text
 
 
+def _grams(text: str, n: int = 3) -> set:
+    """归一化后取 n-gram：含汉字的文本按字符切（中文无词边界），纯英文按词切。
+    英文若也按字符切，the/and 这类片段会把改写句的重合度抬到阈值附近。"""
+    s = str(text or "").lower()
+    if re.search(r"[\u4e00-\u9fff]", s):
+        s = re.sub(r"[^0-9a-zA-Z\u4e00-\u9fff]+", "", s)
+        if len(s) < n:
+            return set()
+        return {s[i:i + n] for i in range(len(s) - n + 1)}
+    words = re.findall(r"[a-z0-9]+", s)
+    if len(words) < n:
+        return set()
+    return {" ".join(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+def _copy_ratio(answer: str, sources) -> float:
+    """答案的 3-gram 有多大比例原样出现在给定原文里（0–1）。
+    原来的判分只查「有没有命中要点」，而照抄要点必然命中——这条用来把「搬原句」
+    与「用自己的话讲」分开。阈值 0.55 由红队标定：照抄档 0.86–1.00、
+    同义改写档 0.22–0.41，取两档之间偏保守的位置。"""
+    a = _grams(answer)
+    if not a:
+        return 0.0
+    src = set()
+    for s in sources or []:
+        src |= _grams(s)
+    return len(a & src) / len(a)
+
+
+COPY_RATIO_MAX = 0.55
+CLAUSE_SPLIT = re.compile(r"[，。；！？,;!?、]+")
+CAUSAL_WORDS = ("因为", "由于", "所以", "因此", "导致", "进而", "从而", "使得", "否则")
+
+
+def _causal_is_empty(answer: str, terms) -> bool:
+    """因果标记两侧是否只剩术语与连接词（关键词堆砌的典型形态）。
+    判分规则只查「有没有因果词」，于是「噪声、梯度、因为很重要，所以要注意」
+    也能过——它确实有因果词，但没讲任何道理。这里要求至少一个含因果词的
+    分句在去掉术语之后还剩下 ≥4 个字。"""
+    clauses = [c.strip() for c in CLAUSE_SPLIT.split(str(answer or "")) if c.strip()]
+    hit = False
+    for c in clauses:
+        if not any(w in c for w in CAUSAL_WORDS):
+            continue
+        hit = True
+        rest = c
+        for w in list(terms) + list(CAUSAL_WORDS):
+            if w:
+                rest = rest.replace(str(w), "")
+        rest = re.sub(r"[^0-9a-zA-Z\u4e00-\u9fff]+", "", rest)
+        if len(rest) >= 4:
+            return False
+    return hit
+
+
+EN_CAUSAL = re.compile(
+    r"\b(because|since|therefore|thus|hence|so that|so|leads? to|results? in|causes?|"
+    r"as a result|otherwise|due to)\b",
+    re.I,
+)
+
+
+def _causal_is_empty_en(answer: str, terms) -> bool:
+    """英文版的空因果检测：含因果连接词的分句去掉术语后是否还剩 ≥3 个词。"""
+    clauses = [c.strip() for c in CLAUSE_SPLIT.split(str(answer or "")) if c.strip()]
+    hit = False
+    for c in clauses:
+        if not EN_CAUSAL.search(c):
+            continue
+        hit = True
+        rest = EN_CAUSAL.sub(" ", c)
+        for w in terms:
+            if w:
+                rest = rest.replace(str(w), " ")
+        if len(re.findall(r"[A-Za-z]{2,}", rest)) >= 5:
+            return False
+    return hit
+
+
 def judge_local(topic: str, answer: str, question: str = ""):
     """严格理解验证：乱码、过短、答非所问、缺少核心要点或因果说明，一律判未通过。"""
     if lang() == "en":
@@ -5148,7 +5230,25 @@ def judge_local(topic: str, answer: str, question: str = ""):
             "回答列出了名词，但缺少因果说明（为什么这样做、不做会导致什么），仍需补充。",
         )
 
+    # 8. 空因果：有「因为/所以」但两侧只剩术语（关键词堆砌）
+    if _causal_is_empty(raw, core_hits + key_hits):
+        return (
+            False,
+            "回答里出现了“因为/所以”这类连接词，但连接词两侧只剩术语，没有说清谁导致谁。"
+            "请补上具体的作用关系（例如某一步对另一小步造成了什么变化）。",
+        )
+
     detail = "、".join(dict.fromkeys(core_hits + key_hits))[:60]
+    # 9. 照抄原文：把要点原句搬过来时，覆盖与因果词都满足，但这不是理解
+    src = list(TOPIC_KEYPOINTS.get(topic, [])) + list(TOPIC_REMEDY.get(topic, []))
+    ratio = _copy_ratio(raw, src)
+    if ratio > COPY_RATIO_MAX:
+        return (
+            False,
+            f"这段回答与讲义原句的重合度约 {ratio * 100:.0f}%，属于照抄要点。"
+            "覆盖术语不等于讲清机制，请换成自己的说法重写一次"
+            "（例如说明两步之间的先后与因果，或举一个你自己遇到的例子）。",
+        )
     return True, f"回答命中了「{topic}」的核心要点（{detail}），并且给出了因果说明，本轮判定通过。"
 
 
@@ -5227,6 +5327,23 @@ def _judge_local_en(topic: str, answer: str, question: str = ""):
     detail = ", ".join(dict.fromkeys(core_hits + key_hits))
     if len(detail) > 60:
         detail = detail[:60].rsplit(" ", 1)[0] + "…"
+    # 8. 照抄原文（与中文模式同一条规则）
+    ratio = _copy_ratio(raw, content.get("points", []))
+    if ratio > COPY_RATIO_MAX:
+        return (
+            False,
+            f"This answer overlaps about {ratio * 100:.0f}% with the lecture sentences, which is copying "
+            "rather than explaining. Hitting the terms is not the same as explaining the mechanism — "
+            "rewrite it in your own words (for example, state the order and causal link between the steps, "
+            "or give an example you have seen yourself).",
+        )
+    # 9. 空因果：有 because / so 但两侧只剩术语
+    if _causal_is_empty_en(raw, core_hits + key_hits):
+        return (
+            False,
+            "The answer uses a causal connective (because / so / therefore), but on both sides there are "
+            "only terms and no actual relation. Add what one step does to another.",
+        )
     return True, f"The answer hits the core points of {label} ({detail}) and explains the causal link, so this round passes."
 
 
@@ -7138,8 +7255,63 @@ TOPIC_EVIDENCE_WEIGHT = {"三维重构": 0.5}
 
 
 def topic_weight(node: str = "") -> float:
-    """题目级证据权重：失效题降权，其余保持 1.0。"""
-    return TOPIC_EVIDENCE_WEIGHT.get(str(node or "").strip(), 1.0)
+    """题目级证据权重：失效题降权，其余保持 1.0。
+    人工表（TOPIC_EVIDENCE_WEIGHT）与数据表（AUTO_ITEM_WEIGHT）取较小值：
+    人工标注是判断，数据判定是证据，两者都不应被对方覆盖。"""
+    key = str(node or "").strip()
+    return min(TOPIC_EVIDENCE_WEIGHT.get(key, 1.0), AUTO_ITEM_WEIGHT.get(key, 1.0))
+
+
+# 题目质量：经典测验理论的区分度 D = 高分组通过率 − 低分组通过率（各取总分的 27%）。
+# 它回答一个模型层回答不了的问题：这道题本身有没有用。D≈0 表示会与不会的学生
+# 在这题上表现一样（全对或全错），这类题进入证据只会稀释信号，故自动降一半权重。
+# 阈值取 0.30 / 0.10 为 CTT 常规口径；样本 <12 人时一律不判：若某题真实通过率是 0.85，
+# 8 人恰好全对的概率就有 0.27，会把「简单题」误判成「无效题」并白白砍掉一半证据。
+# 12 人时该概率降到 0.14，20 人降到 0.04——宁可晚一点判，不可误伤。
+ITEM_DISC_MIN_N = 12
+ITEM_DISC_CUT = 0.10
+ITEM_DISC_GOOD = 0.30
+ITEM_DISC_GROUP = 0.27
+AUTO_ITEM_WEIGHT = {}
+
+
+def item_discrimination(frame) -> list:
+    """按知识点算区分度，返回 [(节点, n, D 或 None, 判定)]，判定 ∈ 有效/临界/无效/样本不足。
+    只用首次提交；学生总分用其全部证据的平均正确率，个体差异大的班级才分得开高低组。"""
+    if frame is None or len(frame) == 0 or "学号" not in frame.columns:
+        return []
+    ev = _first_attempt_only(frame) if "尝试序号" in frame.columns else frame
+    yes = {"对", "1", "True", "正确", "通过"}
+    ev = ev.assign(
+        _ok=ev["对错"].astype(str).str.strip().isin(yes).astype(float),
+        _sid=ev["学号"].astype(str).str.strip(),
+        _node=ev["知识点"].astype(str).str.strip(),
+    )
+    total = ev.groupby("_sid")["_ok"].mean()
+    out = []
+    for node, g in ev.groupby("_node"):
+        if not node:
+            continue
+        d = pd.DataFrame({"s": g["_sid"].map(total), "_ok": g["_ok"]}).dropna()
+        n = len(d)
+        if n < ITEM_DISC_MIN_N or d["s"].nunique() < 2:
+            out.append((node, n, None, "样本不足"))
+            continue
+        k = max(1, int(round(n * ITEM_DISC_GROUP)))
+        d = d.sort_values("s")
+        D = float(d["_ok"].iloc[-k:].mean() - d["_ok"].iloc[:k].mean())
+        verdict = "有效" if D >= ITEM_DISC_GOOD else ("临界" if D >= ITEM_DISC_CUT else "无效")
+        out.append((node, n, D, verdict))
+    return sorted(out, key=lambda r: (r[2] is not None, -(r[2] or 0)))
+
+
+def refresh_auto_weights(frame) -> list:
+    """把「无效题」写进 AUTO_ITEM_WEIGHT（×0.5），返回区分度明细供界面展示。"""
+    rows = item_discrimination(frame)
+    for node, _n, D, verdict in rows:
+        if D is not None and verdict == "无效":
+            AUTO_ITEM_WEIGHT[node] = 0.5
+    return rows
 # slip 为「会却答错」，guess 为「不会却蒙对」；先当常量用，不当已标定结果
 PLKT_SLIP, PLKT_GUESS, PLKT_PRIOR = 0.10, 0.20, 0.45
 PLKT_L0 = math.log(PLKT_PRIOR / (1.0 - PLKT_PRIOR))
@@ -7796,8 +7968,11 @@ def render_plkt_panel(frame) -> None:
     ev = ev[ev["学号"].astype(str).str.strip().isin(ids)]
     if ev.empty:
         return
+    AUTO_ITEM_WEIGHT.clear()
     for course, group in ev.groupby("课程包"):
         dag, _ = plkt_dag_for(course)
+        # 先用区分度刷新自动降权，再算掌握度：无效题的证据只计一半
+        disc_rows = refresh_auto_weights(group)
         events = _plkt_events(group)
         post = plkt_posterior(events, dag)
         causes = plkt_root_cause(post, dag, measured={ev[0] for ev in events})
@@ -7846,6 +8021,37 @@ def render_plkt_panel(frame) -> None:
             + "</div>",
             unsafe_allow_html=True,
         )
+        # 题目质量：区分度自动判定，无效题已在上一步按 ×0.5 计入证据权重
+        if disc_rows:
+            _verdict_en = {"有效": "valid", "临界": "marginal", "无效": "unusable", "样本不足": "too few"}
+            q_lines = "".join(
+                f'<div class="advice-meta">· {html.escape(plkt_node_label(node))}'
+                f'　n={n}'
+                f'　D={"—" if D is None else f"{D:.2f}"}'
+                f'　{tr(vd, _verdict_en.get(vd, vd))}</div>'
+                for node, n, D, vd in disc_rows[:8]
+            )
+            _n_bad = sum(1 for _x in disc_rows if _x[3] == "无效")
+            st.markdown(
+                '<div class="lab-block-title">'
+                + tr("题目质量（区分度）", "Item quality (discrimination)")
+                + "</div>"
+                '<div class="advice-meta">'
+                + tr(
+                    "区分度 D = 高分组通过率 − 低分组通过率（各取总分上/下 27%）。"
+                    "D≥0.30 有效、0.10≤D<0.30 临界、D<0.10 无效；样本不足 12 人不判——"
+                    "若真实通过率 0.85，8 人恰好全对的概率就有 27%，会把简单题误判成无效题。"
+                    f"本次判为无效 {_n_bad} 个知识点，其证据已按 ×0.5 计入掌握度。",
+                    "Discrimination D = pass rate of the top 27% minus that of the bottom 27%. "
+                    "D≥0.30 valid, 0.10≤D<0.30 marginal, D<0.10 unusable; fewer than 12 students "
+                    "is not judged, because at a true pass rate of 0.85 there is a 27% chance that "
+                    "8 students all pass by luck and a simple item gets punished. "
+                    f"{_n_bad} node(s) marked unusable; their evidence counts at ×0.5.",
+                )
+                + "</div>"
+                + q_lines,
+                unsafe_allow_html=True,
+            )
         measured = {e[0] for e in events}
         info_all = sum(PLKT_CHANNEL_INFO.get(ch, 0.20) for _n, _o, ch in events)
         per_node = len(measured) or 1
@@ -11611,6 +11817,42 @@ def render_student_advice() -> None:
         mark_suggestions_read(_sid)
 
 
+def seed_demo_evidence() -> int:
+    """重建演示用证据（15 名学生 × 3 个知识点），让「题目质量（区分度）」区块有可演示的数据：
+    像素与色彩全员答对 → D=0 → 判无效并降权；空间滤波、梯度与 Sobel 按总分分层 → D=1.0。
+    只在复位时调用：复位应回到「初始演示状态」，而不是把唯一可演示的证据一起清空。"""
+    import csv as _csv
+
+    names = {}
+    try:
+        if os.path.exists(LOG_FILE):
+            with open(LOG_FILE, "r", encoding="utf-8-sig") as f:
+                for r in _csv.DictReader(f):
+                    sid = str(r.get("学号", "")).strip()
+                    if sid and sid not in names:
+                        names[sid] = str(r.get("姓名", "")).strip()
+    except Exception:
+        names = {}
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    rows = []
+    for i, sid in enumerate(DEMO_ROSTER):
+        if i < 5:
+            val = ("对", "对", "对")
+        elif i < 10:
+            val = ("对", "错", "错")
+        else:
+            val = ("对", "错", "对")
+        for (node, task), v in zip((("像素与色彩", "MV-B1"), ("空间滤波", "MV-B2"),
+                                    ("梯度与 Sobel", "MV-B3")), val):
+            rows.append([now, sid, names.get(sid, sid), "机器视觉", node, task,
+                         "参数预测", "核3", v, 45, 0, "v1", 1])
+    with open(EVIDENCE_FILE, "w", encoding="utf-8-sig", newline="") as f:
+        w = _csv.writer(f, lineterminator="\r\n")
+        w.writerow(EVIDENCE_COLUMNS)
+        w.writerows(rows)
+    return len(rows)
+
+
 def reset_demo_state() -> list:
     """把演示环境恢复到初始状态：删运行时 json、演示学生重新挂到演示教师、学习记录截回种子数据。"""
     removed = []
@@ -11622,6 +11864,10 @@ def reset_demo_state() -> list:
                 removed.append(name)
             except Exception:
                 pass
+    try:
+        seed_demo_evidence()
+    except Exception:
+        pass
     try:
         with open(ENROLL_FILE, "w", encoding="utf-8") as f:
             json.dump(
@@ -12646,6 +12892,298 @@ ALGO_INFO = {
     },
 }
 
+# 英文界面下的算法流程图词条：键、步骤编号与结构与 ALGO_INFO 完全一致
+ALGO_INFO_EN = {
+    "灰度化": {
+        "steps": [
+            (
+                "01",
+                "Read the colour image",
+                "Gives three channels: B, G and R",
+                "Parameter: none. Exposure and focus set the ceiling: over-exposure clips the highlights, "
+                "defocus widens the edges seen downstream.",
+            ),
+            (
+                "02",
+                "Weight the channels",
+                "Y = 0.299R + 0.587G + 0.114B",
+                "Parameter: the three channel weights. Green carries the most weight, so green objects look "
+                "brighter in the grey image; raise the blue weight and blue areas brighten noticeably.",
+            ),
+            (
+                "03",
+                "Emit a single-channel image",
+                "Every pixel keeps only its luminance",
+                "The output is a 0-255 single-value image. Every later operator runs on it, so the workload "
+                "drops to one third of working on three channels.",
+            ),
+        ],
+        "principle": "Grayscale compresses three colour channels into one luminance axis. The eye is most "
+        "sensitive to luminance, and edge and threshold tasks do not need colour, so converting first cuts "
+        "computation to a third and keeps colour differences from biasing the decision.",
+    },
+    "高斯滤波": {
+        "steps": [
+            (
+                "01",
+                "Pick the kernel size",
+                "e.g. 5×5 — the kernel must be odd",
+                "Parameter: kernel k. Larger (3→9): a wider neighbourhood wipes noise out more completely; "
+                "smaller (9→3): more detail survives, but noise remains.",
+            ),
+            (
+                "02",
+                "Build the Gaussian weights",
+                "Largest at the centre, decaying outward by distance",
+                "Parameter: sigma. Larger: the weights flatten out towards a mean filter and the image blurs "
+                "more; smaller: almost only the centre pixel counts, which means almost no smoothing at all.",
+            ),
+            (
+                "03",
+                "Average the neighbourhood",
+                "Suppress noise while keeping the main structure",
+                "One weighted sum per pixel gives the smoothed image; the larger the kernel, the wider the "
+                "neighbourhood that joins the sum and the slower it runs.",
+            ),
+        ],
+        "principle": "Gaussian filtering averages each neighbourhood with a window that is heavy in the middle "
+        "and light at the rim. Noise is a random high-frequency jump, so averaging shrinks its amplitude; a "
+        "larger kernel smooths harder but blurs edges too, so denoising and edge preservation have to be "
+        "balanced.",
+    },
+    "Canny 边缘检测": {
+        "steps": [
+            (
+                "01",
+                "Feed in the original image",
+                "Read the colour image as the starting point of cv2.Canny",
+                "Parameter: none. Sharpness decides edge quality: defocus widens edges and compression noise "
+                "turns straight into false edges.",
+            ),
+            (
+                "02",
+                "Convert to grayscale",
+                "cvtColor drops colour and keeps only luminance",
+                "Parameter: channel weights are fixed. If target and background differ in colour but not in "
+                "brightness, this step throws that difference away — split the colour channels instead.",
+            ),
+            (
+                "03",
+                "Apply the Gaussian blur",
+                "Denoise first so the gradient does not amplify noise",
+                "Parameter: Gaussian kernel k (odd, 1→15). Larger: fewer false edges, but real edges blunt or "
+                "even break; smaller: thinner edges, yet noise is more easily taken for an edge.",
+            ),
+            (
+                "04",
+                "Compute the Sobel gradients",
+                "Gx and Gy separately, then magnitude and direction",
+                "Parameter: the operator kernel is a fixed 3×3. The larger the magnitude the more edge-like the "
+                "pixel; on a dark, low-contrast frame, equalise the histogram before taking the gradient.",
+            ),
+            (
+                "05",
+                "Non-maximum suppression",
+                "Keep only the local maximum along the gradient direction",
+                "Parameter: none. It squeezes a 2-3 pixel thick ridge into 1 pixel; skip this step and edges "
+                "smear into white bands with poor localisation.",
+            ),
+            (
+                "06",
+                "Double-threshold hysteresis",
+                "The high threshold seeds strong edges, the low one links them",
+                "Parameters: the low threshold low and the high threshold high. low down (100→50): weak edges "
+                "and noise are both accepted; low up (100→150): edges break easily. high up (200→240): only the "
+                "strongest contour survives and detail is lost; high down: noise leaks in. Rule of thumb "
+                "low : high ≈ 1 : 2 to 1 : 2.5.",
+            ),
+            (
+                "07",
+                "Emit the edge map",
+                "A binary 0/255 edge image",
+                "Parameter: none. Overlay the edges on the original to inspect misses (breaks) and false hits "
+                "(noise).",
+            ),
+        ],
+        "principle": "Canny aims to be thin and accurate at the same time. It smooths first, then uses the "
+        "gradient to locate where intensity changes fastest; non-maximum suppression thins the ridge to a "
+        "single pixel; finally the high and low thresholds separate certain edges from candidates, so noise "
+        "causes neither breaks nor phantom contours.",
+    },
+    "阈值分割": {
+        "steps": [
+            (
+                "01",
+                "Convert to grayscale",
+                "Turn the colour image into a luminance image",
+                "Parameter: channel weights are fixed. If the target is separated by colour rather than "
+                "brightness, grayscale merges the two — subtract channels first.",
+            ),
+            (
+                "02",
+                "Set the threshold T",
+                "e.g. 127, or computed automatically by Otsu",
+                "Parameter: T. Lower (127→80): more dark pixels are labelled target and background leaks in; "
+                "higher (127→180): only the brightest region survives and dark targets are lost.",
+            ),
+            (
+                "03",
+                "Binarise pixel by pixel",
+                "Above T becomes 255, otherwise 0",
+                "Parameter: whether to invert. When the target is darker than the background use "
+                "THRESH_BINARY_INV, otherwise foreground and background come out swapped.",
+            ),
+        ],
+        "principle": "Threshold segmentation assumes a clear brightness gap between target and background. "
+        "Once T is chosen, one comparison per pixel splits the image into foreground and background. A low "
+        "threshold mislabels background as target, a high one misses dark targets, so the threshold alone "
+        "decides the quality of the segmentation.",
+    },
+    "直方图均衡": {
+        "steps": [
+            (
+                "01",
+                "Count the grey histogram",
+                "How many pixels fall in each grey level",
+                "Parameter: none. The histogram shows the brightness spread of the whole image: crowded into a "
+                "narrow band means low contrast, two peaks mean target and background are separable.",
+            ),
+            (
+                "02",
+                "Build the cumulative distribution",
+                "Accumulate the histogram level by level to get the CDF",
+                "Parameter: none. The cumulative distribution turns how many pixels are darker than this one "
+                "into a ratio, and that ratio is exactly what the remapping is based on.",
+            ),
+            (
+                "03",
+                "Remap by the cumulative distribution",
+                "Spread the grey values evenly across 0-255",
+                "Parameter: none. Shadows are stretched and highlights compressed, so details read more clearly; "
+                "but noise is amplified along with them and blown-out areas cannot be recovered.",
+            ),
+        ],
+        "principle": "Histogram equalisation assumes the usable grey levels should be spread evenly. Using the "
+        "cumulative distribution it re-spreads grey values that were crowded together across the whole range, "
+        "so a dark or flat image becomes visibly brighter with more contrast. The price is that noise is "
+        "amplified too, and information that was never captured cannot be created.",
+    },
+    "Sobel 边缘": {
+        "steps": [
+            (
+                "01",
+                "Grayscale + smoothing",
+                "Denoise first so noise is not taken for an edge",
+                "Parameter: none. Sobel is sensitive to noise, so one Gaussian pass is still recommended.",
+            ),
+            (
+                "02",
+                "Take the x and y gradients",
+                "Gx catches vertical edges, Gy horizontal ones",
+                "Parameter: operator kernel k (1, 3, 5, 7). Larger: a wider receptive field and more noise "
+                "immunity, but coarser localisation; smaller: precise localisation with more speckle.",
+            ),
+            (
+                "03",
+                "Combine into the gradient magnitude",
+                "G = √(Gx² + Gy²), normalised to 0-255",
+                "Parameter: none. The larger the magnitude the more edge-like the pixel; unlike Canny there is "
+                "no non-maximum suppression, so edges stay thick and merge into bands more easily.",
+            ),
+        ],
+        "principle": "Sobel uses two small 3×3 kernels to estimate the horizontal and vertical rate of "
+        "intensity change, then combines the two components into one overall change strength. Where intensity "
+        "changes sharply there is an edge. It is simpler and faster than Canny, but its edges are thick, which "
+        "suits a first look at the coarse outline.",
+    },
+    "形态学腐蚀": {
+        "steps": [
+            (
+                "01",
+                "Binarise",
+                "Otsu picks the threshold and splits off the foreground",
+                "Parameter: none. Otsu maximises the between-class variance, which is steadier than hand "
+                "tuning.",
+            ),
+            (
+                "02",
+                "Take the minimum under the structuring element",
+                "One background pixel inside the element turns the centre to background",
+                "Parameter: structuring element size k. Larger (3→15): the foreground is eaten away harder and "
+                "small targets vanish outright; smaller: only burrs come off.",
+            ),
+            (
+                "03",
+                "Emit the shrunken foreground",
+                "Targets shrink or break apart, speckle is cleared",
+                "Parameter: iterations. Several iterations are equivalent to a larger structuring element and "
+                "are often used to separate touching targets.",
+            ),
+        ],
+        "principle": "Erosion is “take the neighbourhood minimum”: as the structuring element slides across the "
+        "image, a single background pixel under it turns the centre to background. The foreground therefore "
+        "shrinks overall, which removes small noise and thin burrs but also shrinks or breaks targets, so the "
+        "element should not be enlarged blindly.",
+    },
+    "形态学膨胀": {
+        "steps": [
+            (
+                "01",
+                "Binarise",
+                "Otsu picks the threshold and splits off the foreground",
+                "Parameter: none. Dilation and erosion must start from the same binary image for the results "
+                "to be comparable.",
+            ),
+            (
+                "02",
+                "Take the maximum under the structuring element",
+                "One foreground pixel inside the element turns the centre to foreground",
+                "Parameter: structuring element size k. Larger (3→15): targets fatten visibly and neighbours "
+                "fuse together; smaller: only small gaps are filled.",
+            ),
+            (
+                "03",
+                "Emit the expanded foreground",
+                "Targets grow and holes are filled in",
+                "Parameter: iterations. Erosion then dilation is opening (denoise), dilation then erosion is "
+                "closing (fill holes).",
+            ),
+        ],
+        "principle": "Dilation is “take the neighbourhood maximum”: a single foreground pixel under the "
+        "structuring element turns the centre to foreground. The foreground therefore expands, which fills "
+        "small holes and reconnects broken strokes, but it also fuses neighbouring targets, so it is usually "
+        "paired with erosion.",
+    },
+    "图像旋转": {
+        "steps": [
+            (
+                "01",
+                "Fix the centre and the angle",
+                "Usually the image centre; positive angles turn anticlockwise",
+                "Parameter: angle. Positive is anticlockwise, negative clockwise; multiples of 90° can be done "
+                "faster with a transpose.",
+            ),
+            (
+                "02",
+                "Build the rotation matrix",
+                "Map destination coordinates back to the source image",
+                "Parameter: the scale factor. When given together with rotation, rotate first and scale "
+                "afterwards so the two interpolations do not add blur.",
+            ),
+            (
+                "03",
+                "Inverse mapping + interpolation",
+                "Bilinear interpolation fills the grey value at each new position",
+                "Parameter: the border fill value. Areas rotated out of frame default to white; filling black "
+                "or replicating the edge changes later thresholding and segmentation results.",
+            ),
+        ],
+        "principle": "Rotation does not “move” pixels: for each destination position it maps back to the source "
+        "coordinates and interpolates the colour from the four surrounding pixels, so no holes are left. The "
+        "interpolation itself blurs slightly, and repeated rotations accumulate that blur.",
+    },
+}
+
 
 def render_algo_info(algo: str) -> None:
     """渲染算法流程图卡片：每步含说明与参数调大/调小的效果。"""
@@ -12653,6 +13191,8 @@ def render_algo_info(algo: str) -> None:
     if not info:
         # 新增算法（OTSU / 拉普拉斯）暂未收录流程图词条，直接跳过，不影响实验台其它区块
         return
+    if lang() == "en":
+        info = ALGO_INFO_EN.get(algo) or info
     steps_html = '<span class="stage-arrow">›</span>'.join(
         f'<div class="lab-step"><div class="lab-step-no">{no}</div>'
         f'<div class="lab-step-name">{name}</div>'

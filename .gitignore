@@ -12,7 +12,6 @@ env/
 messages.json
 verify_events.csv
 topics.json
-evidence.csv
 *.log
 
 # 系统与编辑器
