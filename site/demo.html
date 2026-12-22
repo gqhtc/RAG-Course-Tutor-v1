@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>判定规则演示 · 机器视觉与操作系统课程导学</title>
+<meta name="description" content="在浏览器里复算 02.py 的两项判定规则：题目区分度（CTT）与文本答案照抄检测。">
+<style>
+:root{
+  --bg:#EAE0CA; --bg2:#F4EDDD; --ink:#1A2226; --deep:#152B39; --primary:#1B4657;
+  --line:rgba(21,43,57,.16); --ok:#2E7D5B; --warn:#A9761B; --bad:#A8402B; --muted:#5C6A70;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Serif SC","Songti SC",-apple-system,"Segoe UI",system-ui,sans-serif;
+  line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--primary)}
+.wrap{max-width:1080px;margin:0 auto;padding:40px 22px 80px}
+header.top{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;justify-content:space-between;
+  border-bottom:2px solid var(--deep);padding-bottom:16px;margin-bottom:30px}
+header.top h1{font-size:26px;margin:0;letter-spacing:.02em}
+header.top .sub{font-size:13px;color:var(--muted);font-family:var(--mono)}
+h2{font-size:19px;margin:0 0 6px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:22px 24px;margin-bottom:26px;
+  box-shadow:0 1px 0 rgba(21,43,57,.05)}
+.lead{font-size:14px;color:var(--muted);margin:0 0 18px}
+.note{font-size:13px;background:rgba(27,70,87,.07);border-left:3px solid var(--primary);padding:10px 14px;margin:16px 0 0}
+.banner{font-size:13px;background:rgba(168,64,43,.08);border:1px solid rgba(168,64,43,.28);
+  padding:12px 16px;border-radius:4px;margin-bottom:26px}
+.banner b{color:var(--bad)}
+table.mat{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+table.mat th,table.mat td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:center}
+table.mat th{font-weight:600;color:var(--deep);font-size:12px;letter-spacing:.03em;white-space:nowrap}
+table.mat th:first-child,table.mat td:first-child{text-align:left;white-space:nowrap}
+table.mat td.cell{cursor:pointer;user-select:none;font-family:var(--mono);transition:background .12s}
+table.mat td.cell:hover{background:rgba(27,70,87,.08)}
+table.mat td.cell.on{color:var(--ok);font-weight:700}
+table.mat td.cell.off{color:var(--bad)}
+table.mat td.tot{font-family:var(--mono);color:var(--muted)}
+.res{display:grid;gap:10px;margin-top:20px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 14px;background:#fff;
+  border:1px solid var(--line);border-radius:4px;font-size:14px}
+.row .nm{font-weight:600;min-width:132px}
+.row .num{font-family:var(--mono);color:var(--muted);font-size:13px}
+.badge{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600;letter-spacing:.02em}
+.b-ok{background:rgba(46,125,91,.14);color:var(--ok)}
+.b-warn{background:rgba(169,118,27,.16);color:var(--warn)}
+.b-bad{background:rgba(168,64,43,.14);color:var(--bad)}
+.b-na{background:rgba(92,106,112,.14);color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:inherit;font-size:13px;padding:8px 16px;border-radius:3px;cursor:pointer;
+  border:1px solid var(--deep);background:transparent;color:var(--deep);transition:.15s}
+button:hover{background:var(--deep);color:var(--bg2)}
+button.solid{background:var(--deep);color:var(--bg2)}
+button.solid:hover{background:var(--primary)}
+textarea{width:100%;font-family:var(--mono);font-size:13px;line-height:1.6;padding:11px 13px;
+  border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink);resize:vertical}
+label.fld{display:block;font-size:13px;font-weight:600;color:var(--deep);margin:16px 0 6px}
+.meter{height:8px;background:rgba(21,43,57,.12);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+.meter i{display:block;height:100%;background:var(--ok);transition:width .18s}
+.meter.hi i{background:var(--bad)}
+.kv{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.row .nm{min-width:auto}}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+code{font-family:var(--mono);font-size:.94em;background:rgba(21,43,57,.07);padding:1px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>判定规则演示</h1>
+    <div class="sub">机器视觉 · 操作系统 — 两项算法判定的浏览器内复算</div>
+  </div>
+  <div><a href="./index.html">← 返回项目主页</a></div>
+</header>
+
+<div class="banner">
+  <b>先说清边界：</b>GitHub Pages 只能托管静态文件，无法运行 Streamlit（需要常驻 Python 进程）。
+  所以这一页不是原系统的网页版，而是把 <code>02.py</code> 里两项**真正参与判定**的规则抽出来，用浏览器端复算：
+  输入数据你改，结果跟着变。完整的 Streamlit 系统请本地运行 <code>streamlit run 02.py</code>。
+</div>
+
+<section class="card">
+  <h2>一、题目区分度（经典测验理论）</h2>
+  <p class="lead">
+    D = 高分组通过率 − 低分组通过率。高/低分组各取学生总分排序的上/下 27%；学生总分 = 其全部证据的平均正确率。
+    只取首次提交。样本不足 12 人或总分全相同则不判。D ≥ 0.30 有效、0.10 ≤ D &lt; 0.30 临界、D &lt; 0.10 无效，
+    判为无效的知识点，其证据权重自动按 × 0.5 计入掌握度。
+  </p>
+
+  <table class="mat" id="mat">
+    <thead>
+      <tr><th>学生</th><th>像素与色彩</th><th>空间滤波</th><th>梯度与 Sobel</th><th>总分</th></tr>
+    </thead>
+    <tbody id="matBody"></tbody>
+  </table>
+  <p class="kv" style="margin-top:10px">点击任意单元格可在「对 / 错」之间切换，下方结果实时重算。</p>
+
+  <div class="res" id="discRes"></div>
+
+  <div class="btns">
+    <button class="solid" id="btnReset">恢复演示数据</button>
+    <button id="btnRandom">随机换一批作答</button>
+    <button id="btnAllRight">全部答对（看全对会怎样）</button>
+  </div>
+
+  <div class="note" id="discNote"></div>
+</section>
+
+<section class="card">
+  <h2>二、文本答案照抄检测</h2>
+  <p class="lead">
+    对答案与讲义原文各取 3-gram（含汉字按字符切、纯英文按词切），算答案中有多少比例的三元组能在讲义里找到。
+    重合率超过 0.55 判为照抄——因为「照抄必然覆盖要点」，原规则只查要点覆盖，等于给照抄开了后门。
+    本页同时标出是否出现因果连接词，供对照原规则的第二条（含因果词但两侧只剩术语，判为空因果）。
+  </p>
+
+  <label class="fld" for="src">讲义原文（可改）</label>
+  <textarea id="src" rows="4"></textarea>
+
+  <label class="fld" for="ans">学生答案（可改，或点下方样例）</label>
+  <textarea id="ans" rows="4"></textarea>
+
+  <div class="btns">
+    <button id="egCopy">填入：原文照抄</button>
+    <button id="egRewrite">填入：同义改写</button>
+    <button id="egKeywords">填入：关键词堆砌</button>
+  </div>
+
+  <div class="meter" id="meter"><i style="width:0%"></i></div>
+  <div class="res" id="textRes"></div>
+
+  <div class="note">
+    实测口径（原系统红队样本）：照抄档重合率 0.87–0.88，同义改写档 0.00–0.23，判定阈值 0.55 落在两档之间。
+    样本量很小，逐词同义替换仍可能绕过，这一点原系统 README 的「已知限制」里也写了。
+  </div>
+</section>
+
+<footer>
+  规则来源：<code>02.py</code> 的 <code>item_discrimination()</code> 与 <code>_grams() / _copy_ratio()</code>；
+  参数 <code>ITEM_DISC_MIN_N=12</code>、<code>ITEM_DISC_CUT=0.10</code>、<code>ITEM_DISC_GOOD=0.30</code>、
+  <code>ITEM_DISC_GROUP=0.27</code>、<code>COPY_RATIO_MAX=0.55</code> 均与源码一致。
+  本页默认作答数据与仓库内 <code>evidence.csv</code> 的 45 条演示证据一致。
+</footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var NODES = ["像素与色彩", "空间滤波", "梯度与 Sobel"];
+  var NAMES = ["陈以宁","林知微","赵慕白","周予安","吴清越","郑星河","孙砚秋","何知远","罗青禾","徐听澜",
+               "沈知远","许清和","苏若棠","程亦舟","周眠"];
+
+  // 与 evidence.csv 一致：前 5 人三项全对，中间 5 人只对像素，后 5 人对像素与梯度
+  var PRESET = [];
+  for (var i = 0; i < 15; i++) {
+    if (i < 5)       PRESET.push([1, 1, 1]);
+    else if (i < 10) PRESET.push([1, 0, 0]);
+    else             PRESET.push([1, 0, 1]);
+  }
+
+  var MIN_N = 12, CUT = 0.10, GOOD = 0.30, GROUP = 0.27, COPY_MAX = 0.55;
+
+  var state = PRESET.map(function(r){ return r.slice(); });
+
+  function total(i) {
+    var r = state[i], s = 0;
+    for (var j = 0; j < r.length; j++) s += r[j];
+    return s / r.length;
+  }
+
+  function discrimination() {
+    return NODES.map(function(node, j){
+      var rows = state.map(function(r, i){ return { s: total(i), ok: r[j] }; });
+      var n = rows.length;
+      var uniq = {};
+      rows.forEach(function(x){ uniq[x.s.toFixed(6)] = 1; });
+      if (n < MIN_N || Object.keys(uniq).length < 2) {
+        return { node: node, n: n, D: null, verdict: "样本不足", weight: 1 };
+      }
+      var k = Math.max(1, Math.round(n * GROUP));
+      var sorted = rows.slice().sort(function(a, b){ return a.s - b.s; });
+      function mean(arr){ var t = 0; arr.forEach(function(x){ t += x.ok; }); return t / arr.length; }
+      var D = mean(sorted.slice(n - k)) - mean(sorted.slice(0, k));
+      var verdict = D >= GOOD ? "有效" : (D >= CUT ? "临界" : "无效");
+      return { node: node, n: n, D: D, verdict: verdict, weight: verdict === "无效" ? 0.5 : 1 };
+    }).sort(function(a, b){
+      var an = a.D === null ? 1 : 0, bn = b.D === null ? 1 : 0;
+      if (an !== bn) return an - bn;
+      return (b.D || 0) - (a.D || 0);
+    });
+  }
+
+  var badgeOf = { "有效": "b-ok", "临界": "b-warn", "无效": "b-bad", "样本不足": "b-na" };
+
+  function renderMatrix() {
+    var body = document.getElementById("matBody");
+    body.innerHTML = "";
+    state.forEach(function(row, i){
+      var tr = document.createElement("tr");
+      var td0 = document.createElement("td");
+      td0.textContent = (i + 1) + ". " + NAMES[i];
+      tr.appendChild(td0);
+      row.forEach(function(v, j){
+        var td = document.createElement("td");
+        td.className = "cell " + (v ? "on" : "off");
+        td.textContent = v ? "对" : "错";
+        td.addEventListener("click", function(){
+          state[i][j] = state[i][j] ? 0 : 1;
+          renderAll();
+        });
+        tr.appendChild(td);
+      });
+      var td = document.createElement("td");
+      td.className = "tot";
+      td.textContent = (total(i) * 100).toFixed(1) + "%";
+      tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  }
+
+  function renderDisc() {
+    var rows = discrimination();
+    var box = document.getElementById("discRes");
+    box.innerHTML = "";
+    var bad = 0;
+    rows.forEach(function(r){
+      if (r.verdict === "无效") bad++;
+      var div = document.createElement("div");
+      div.className = "row";
+      var dTxt = r.D === null ? "D = —" : "D = " + r.D.toFixed(2);
+      div.innerHTML =
+        '<span class="nm">' + r.node + '</span>' +
+        '<span class="num">n=' + r.n + '　' + dTxt + '</span>' +
+        '<span class="badge ' + badgeOf[r.verdict] + '">' + r.verdict + '</span>' +
+        '<span class="num">证据权重 ×' + r.weight.toFixed(1) + '</span>';
+      box.appendChild(div);
+    });
+    document.getElementById("discNote").innerHTML = bad
+      ? '本次判为无效 <b>' + bad + '</b> 个知识点，其证据按 ×0.5 计入掌握度。'
+      : '本次没有判为无效的知识点，全部证据按原权重计入。';
+  }
+
+  // ---------- 文本判分 ----------
+  function grams(text, n) {
+    n = n || 3;
+    var s = String(text || "").toLowerCase();
+    if (/[\u4e00-\u9fff]/.test(s)) {
+      s = s.replace(/[^0-9a-zA-Z\u4e00-\u9fff]+/g, "");
+      if (s.length < n) return {};
+      var out = {};
+      for (var i = 0; i <= s.length - n; i++) out[s.substr(i, n)] = 1;
+      return out;
+    }
+    var words = s.match(/[a-z0-9]+/g) || [];
+    if (words.length < n) return {};
+    var o = {};
+    for (var k = 0; k <= words.length - n; k++) o[words.slice(k, k + n).join(" ")] = 1;
+    return o;
+  }
+
+  function copyRatio(answer, sources) {
+    var a = grams(answer), keys = Object.keys(a);
+    if (!keys.length) return 0;
+    var src = {};
+    (sources || []).forEach(function(s){
+      var g = grams(s);
+      for (var k in g) src[k] = 1;
+    });
+    var hit = 0;
+    keys.forEach(function(k){ if (src[k]) hit++; });
+    return hit / keys.length;
+  }
+
+  var CAUSAL = ["因为","由于","所以","因此","导致","进而","从而","使得","否则"];
+
+  function renderText() {
+    var src = document.getElementById("src").value;
+    var ans = document.getElementById("ans").value;
+    var ratio = copyRatio(ans, [src]);
+    var hitWords = CAUSAL.filter(function(w){ return ans.indexOf(w) >= 0; });
+
+    var meter = document.getElementById("meter");
+    meter.className = "meter" + (ratio > COPY_MAX ? " hi" : "");
+    meter.firstElementChild.style.width = Math.min(100, Math.round(ratio * 100)) + "%";
+
+    var verdict = !ans.trim() ? "空答案"
+                : (ratio > COPY_MAX ? "判为照抄" : "放行");
+    var cls = verdict === "判为照抄" ? "b-bad" : (verdict === "空答案" ? "b-na" : "b-ok");
+
+    var box = document.getElementById("textRes");
+    box.innerHTML =
+      '<div class="row"><span class="nm">3-gram 重合率</span>' +
+        '<span class="num">' + ratio.toFixed(3) + '　阈值 ' + COPY_MAX.toFixed(2) + '</span>' +
+        '<span class="badge ' + cls + '">' + verdict + '</span></div>' +
+      '<div class="row"><span class="nm">因果连接词</span>' +
+        '<span class="num">' + (hitWords.length ? hitWords.join("、") : "未出现") + '</span>' +
+        '<span class="badge ' + (hitWords.length ? "b-ok" : "b-warn") + '">' +
+        (hitWords.length ? "已有因果" : "缺因果") + '</span></div>';
+  }
+
+  // ---------- 样例 ----------
+  var SRC_DEFAULT =
+    "像素是图像的最小单位，每个像素用若干位记录亮度与色度。彩色图像通常由红绿蓝三个通道叠加，" +
+    "灰度化按加权求和把三通道压成单通道。八位灰度可以表示二百五十六级亮度，直方图统计各灰度级出现的像素个数。";
+
+  var EG = {
+    copy: SRC_DEFAULT,
+    rewrite: "图像里每一个点都同时带着明暗和色彩的信息，一张彩色图可以拆成红、绿、蓝三层来看，" +
+      "做灰度转换时用加权的方式把这三层合成一路；取值从零到二百五十五，而直方图就是把每个亮度值出现得多不多数出来。",
+    keywords: "像素、亮度、色度、通道、灰度化、加权求和、八位、二百五十六级、直方图、灰度级。"
+  };
+
+  function renderAll() { renderMatrix(); renderDisc(); }
+
+  document.getElementById("src").value = SRC_DEFAULT;
+  document.getElementById("ans").value = EG.copy;
+
+  document.getElementById("btnReset").addEventListener("click", function(){
+    state = PRESET.map(function(r){ return r.slice(); });
+    renderAll();
+  });
+  document.getElementById("btnRandom").addEventListener("click", function(){
+    state = state.map(function(){
+      return NODES.map(function(){ return Math.random() < 0.6 ? 1 : 0; });
+    });
+    renderAll();
+  });
+  document.getElementById("btnAllRight").addEventListener("click", function(){
+    state = state.map(function(){ return NODES.map(function(){ return 1; }); });
+    renderAll();
+  });
+  document.getElementById("egCopy").addEventListener("click", function(){
+    document.getElementById("ans").value = EG.copy; renderText();
+  });
+  document.getElementById("egRewrite").addEventListener("click", function(){
+    document.getElementById("ans").value = EG.rewrite; renderText();
+  });
+  document.getElementById("egKeywords").addEventListener("click", function(){
+    document.getElementById("ans").value = EG.keywords; renderText();
+  });
+  document.getElementById("src").addEventListener("input", renderText);
+  document.getElementById("ans").addEventListener("input", renderText);
+
+  renderAll();
+  renderText();
+})();
+</script>
+</body>
+</html>
