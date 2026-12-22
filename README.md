@@ -6,6 +6,16 @@
 
 支持多门课程包（内置《机器视觉》《高等数学》《数据结构》《职业生涯规划》《机械制图》），可在教师端现场换课，或从上传资料中抽取知识点。
 
+## 在线访问
+
+| 入口 | 地址 | 说明 |
+| --- | --- | --- |
+| 完整系统（可登录、可交互） | https://gqhtc-rag-course-tutor-v1-02-essqzu.streamlit.app/ | Streamlit Community Cloud，免费实例闲置会休眠，首次打开需等约 30 秒唤醒 |
+| 项目主页 | https://gqhtc.github.io/RAG-Course-Tutor-v1/ | GitHub Pages，静态介绍页 |
+| 判定规则演示 | https://gqhtc.github.io/RAG-Course-Tutor-v1/demo.html | 浏览器端复算题目区分度与照抄检测，改输入即时出结果 |
+
+GitHub Pages 只能托管静态文件，无法运行 Streamlit，因此完整系统走 Streamlit Cloud，Pages 承担介绍与无需后端的规则演示。
+
 ## 功能
 
 ### 学生端
