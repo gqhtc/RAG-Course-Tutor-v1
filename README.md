@@ -68,6 +68,8 @@ enrollments.json      学生 - 学科 - 教师绑定关系
 course_reps.json      各学科课代表名单（学号、姓名、任命时间、任命教师）
 student_records.csv   学习日志（交互类型、提问、回答摘要、评测结果）
 assets/               界面插图（东吴书院画卷背景，运行时以 Base64 内嵌，不依赖静态服务）
+site/                 静态展示页（GitHub Pages 发布目录，纯 HTML / CSS / JS）
+.github/workflows/    GitHub Actions 工作流（推送 master 后自动发布 site/ 到 GitHub Pages）
 ```
 
 ## 算法与测量层
@@ -99,6 +101,12 @@ assets/               界面插图（东吴书院画卷背景，运行时以 Bas
 - 首次运行会自动补齐日志表头；`messages.json`、`verify_events.csv`、`topics.json` 等为运行时生成文件，未纳入仓库。
 - `evidence.csv`（答题证据）同样未纳入仓库：它会随学生每次作答增长，留在仓库里会持续产生无意义的改动。**但它也是「题目质量（区分度）」区块唯一的数据来源**，空表时该区块只显示「样本不足」。想在界面上看到判定效果，请用教师端账号登录后点一次侧栏的「演示复位」——复位会写入 15 名学生 × 3 个知识点的演示证据，其中「像素与色彩」15 人全对、区分度 D=0，会被判为无效并按 ×0.5 降权。
 - 所有判定与统计在本地完成，结果可复核；大模型只负责生成讲解与教案文本。
+
+## 在线演示：GitHub Pages 展示页 + Streamlit 应用
+
+- **静态展示页（已上线）**：<https://gqhtc.github.io/RAG-Course-Tutor-v1/>。源码在 `site/` 目录，纯 HTML / CSS / JS、无构建步骤；截图来自本项目本地运行界面。推送到 `master` 后，由 `.github/workflows/main.yml` 自动发布 `site/` 到 GitHub Pages。
+- GitHub Pages **只能托管静态文件，不能执行 Python**，因此展示页不包含可交互的对话、实验台与教师工作台；这些功能需要部署到支持 Python 的运行环境（见下节）。
+- 本地预览展示页：`python -m http.server 8000 --directory site`，然后打开 <http://localhost:8000>。
 
 ## 部署到 Streamlit Community Cloud（免服务器，得到一个公网链接）
 
