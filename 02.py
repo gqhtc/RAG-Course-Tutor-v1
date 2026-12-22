@@ -2,6 +2,7 @@
 """课程导学智能体（首发课程包《机器视觉》）—— 师-机-生协同导学系统（Streamlit）"""
 
 import ast
+import base64
 import datetime
 import html
 import json
@@ -106,6 +107,7 @@ def _css(css: str) -> str:
 
 st.markdown(_css("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap');
 /* ---------- 基础 ---------- */
 html, body, .stApp, [class*="st-"] {
     font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
@@ -3358,12 +3360,1174 @@ pre, code, .stCode, kbd, samp {
 
 /* 全部课程包：中性描边，★ 标记已置顶 */
 .st-key-course_all [data-testid="stBaseButton-secondary"] {
-    border: 1px solid #e2e8f0 !important;
-    color: #4a5668 !important;
-    background: #ffffff !important;
+    border: 1px solid #d5cebe !important;
+    color: #3f4844 !important;
+    background: #fcf9f2 !important;
+}
+
+/* =====================================================================
+   东吴书院 · 丹青青绿 · 泥金漆器 博物馆级视觉系统 v2
+   灵感：吴门画派（青绿山水 · 姑苏东吴钟楼 · 枫桥拱影）× 宋代装裱漆器
+   色板：深漆黛青 #102430 / 石青 #1B4657 / 石绿 #2B6256 / 泥金 #C9A35B
+         朱砂印泥 #B03A32 / 澄心绢素 #FBF5E8 / 古绢底色 #EAE0CA
+   ===================================================================== */
+
+:root,
+.stApp {
+    --dw-lacquer: #102430;
+    --dw-lacquer-2: #173444;
+    --dw-indigo: #1b4657;
+    --dw-jade: #2b6256;
+    --dw-jade-soft: #e6f0ec;
+    --dw-gold: #c9a35b;
+    --dw-gold-light: #e5cb8d;
+    --dw-gold-deep: #9c7a3c;
+    --dw-seal: #b03a32;
+    --dw-seal-glow: #c8463c;
+    --dw-silk: #fbf5e8;
+    --dw-silk-2: #f4ead4;
+    --dw-paper: #eae0ca;
+    --dw-ink: #1a2226;
+    --dw-ink-2: #434c49;
+    --dw-muted: #666e69;
+    --dw-line: #d4c6a9;
+    --dw-line-strong: #bda982;
+    --dw-ochre: #8c5c1e;
+    --dw-ochre-bg: #fcf2dc;
+    --dw-ochre-line: #dcbd7e;
+    --dw-serif: "Noto Serif SC", "Songti SC", "STSong", "FangSong", "SimSun", Georgia, serif;
+    --dw-sans: "Noto Sans SC", "HarmonyOS Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    --dw-shadow-scroll: 0 18px 46px -14px rgba(12, 26, 36, .48), 0 4px 14px rgba(12, 26, 36, .20);
+    --dw-shadow-card: 0 14px 36px -16px rgba(16, 36, 48, .32), 0 2px 8px rgba(16, 36, 48, .08);
+    --dw-shadow-btn: 0 3px 10px -2px rgba(16, 36, 48, .38), inset 0 1px 0 rgba(229, 203, 141, .35);
+
+    /* 同步旧变量 */
+    --gd-accent: #1b4657;
+    --gd-accent-2: #2b6256;
+    --gd-ink: #1a2226;
+    --gd-ink-2: #434c49;
+    --gd-muted: #666e69;
+    --gd-line: #d4c6a9;
+    --gd-line-strong: #bda982;
+    --gd-hair: #e0d3b8;
+    --gd-card-shadow: 0 12px 30px -16px rgba(16, 36, 48, .26);
+}
+
+html, body {
+    background-color: var(--dw-paper);
+}
+html, body, .stApp {
+    font-family: var(--dw-sans);
+    color: var(--dw-ink);
+}
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stTextInput"] input,
+.stApp [data-testid="stTextArea"] textarea,
+.stApp [data-testid="stSelectbox"],
+.stApp [data-testid="stMultiSelect"],
+.stApp button,
+.stApp label {
+    font-family: var(--dw-sans);
+}
+
+/* 全画幅古绢底色 + 真实吴门青绿山水全景画意（由动态 --dw-bg-panorama 注入） */
+.stApp {
+    min-height: 100vh !important;
+    background-color: var(--dw-paper) !important;
+    background-image:
+        radial-gradient(1200px 600px at 50% 0%, rgba(251, 245, 232, .80), rgba(234, 224, 202, .56) 65%, rgba(212, 200, 173, .72) 100%),
+        linear-gradient(180deg, #f3ead6 0%, #eae0ca 50%, #e0d4b8 100%) !important;
+    background-attachment: fixed !important;
+    overflow-x: hidden;
+}
+.stApp::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image: var(--dw-bg-panorama, none);
+    background-size: cover;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+    opacity: 0.28;
+    filter: saturate(1.06) contrast(1.02);
+}
+.stApp::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(960px 520px at 50% 34%, rgba(251, 245, 232, .58), rgba(234, 224, 202, .12) 72%),
+        linear-gradient(180deg, rgba(244, 236, 217, .52) 0%, rgba(234, 224, 202, .18) 55%, rgba(16, 36, 48, .10) 100%);
+}
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background: transparent !important;
+    background-image: none !important;
+    position: relative;
+    z-index: 1;
+}
+
+/* 宽幅展陈容器：既撑起立轴双栏视觉气势，又保持对话阅读舒适宽度 */
+.block-container,
+[data-testid="stMainBlockContainer"] {
+    max-width: 1140px !important;
+    padding: 74px 28px 54px 28px !important;
+    margin: 0 auto !important;
+}
+
+/* ================== 深漆泥金顶栏 ================== */
+.topnav {
+    height: 62px !important;
+    background: linear-gradient(90deg, #0d1f2a 0%, #163344 48%, #102533 100%) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    backdrop-filter: blur(14px) !important;
+    border-bottom: 1.5px solid rgba(201, 163, 91, .72) !important;
+    box-shadow:
+        inset 0 2.5px 0 #b03a32,
+        inset 0 -4px 0 -2px rgba(201, 163, 91, .28),
+        0 10px 28px -12px rgba(7, 16, 24, .65) !important;
+}
+.topnav-inner {
+    max-width: 1440px !important;
+    padding: 0 28px !important;
+    gap: 12px !important;
+}
+.topnav-logo {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 6px !important;
+    filter: drop-shadow(0 2px 8px rgba(201, 163, 91, .35)) !important;
+}
+.topnav-name,
+[data-testid="stMarkdownContainer"] .topnav-name {
+    font-family: var(--dw-serif) !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.14em !important;
+    color: #fbf4e4 !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+}
+.topnav-sep {
+    width: 1px !important;
+    height: 16px !important;
+    background: linear-gradient(180deg, rgba(201,163,91,0), rgba(201,163,91,.85), rgba(201,163,91,0)) !important;
+}
+.topnav-sub,
+[data-testid="stMarkdownContainer"] .topnav-sub {
+    font-family: var(--dw-serif) !important;
+    font-size: 12.5px !important;
+    letter-spacing: 0.08em !important;
+    color: #e4cc92 !important;
+}
+
+/* 顶栏右侧切换：漆器象牙金边胶囊 */
+@media (min-width: 769px) {
+    .st-key-nav_switch {
+        top: 14px !important;
+        right: 26px !important;
+        gap: 4px !important;
+    }
+    .st-key-nav_switch .stButton > button,
+    .st-key-nav_switch [data-testid^="stBaseButton"] {
+        color: #dfd6c1 !important;
+        border: 1px solid transparent !important;
+        border-radius: 999px !important;
+        padding: 6px 14px !important;
+        font-size: 12.5px !important;
+        letter-spacing: 0.05em !important;
+        background: transparent !important;
+    }
+    .st-key-nav_switch [data-testid^="stBaseButton"] p,
+    .st-key-nav_switch [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] {
+        color: #dfd6c1 !important;
+    }
+    .st-key-nav_switch [data-testid^="stBaseButton"]:hover {
+        background: rgba(201, 163, 91, .16) !important;
+        border-color: rgba(201, 163, 91, .45) !important;
+        color: #fbf4e4 !important;
+    }
+    .st-key-nav_switch [data-testid^="stBaseButton"]:hover p { color: #fbf4e4 !important; }
+    .stApp .st-key-nav_switch.st-key-nav_switch button[data-testid^="stBaseButton-primary"] {
+        background: linear-gradient(180deg, #b83e35 0%, #922d26 100%) !important;
+        border: 1px solid #e0be78 !important;
+        box-shadow: 0 2px 12px -2px rgba(176, 58, 50, .65), inset 0 1px 0 rgba(255, 240, 210, .25) !important;
+    }
+    .stApp .st-key-nav_switch.st-key-nav_switch button[data-testid^="stBaseButton-primary"]:hover {
+        background: linear-gradient(180deg, #c6473d 0%, #a2342c 100%) !important;
+    }
+    .stApp .st-key-nav_switch.st-key-nav_switch button[data-testid^="stBaseButton-primary"] p,
+    .stApp .st-key-nav_switch.st-key-nav_switch button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"] {
+        color: #fbf5e8 !important;
+        font-weight: 600 !important;
+    }
+}
+
+/* ================== 深靛漆金左侧栏 ================== */
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #132836 0%, #0f202c 58%, #0b1822 100%) !important;
+    border-right: 1.5px solid rgba(201, 163, 91, .52) !important;
+    box-shadow: 6px 0 28px -12px rgba(7, 16, 24, .58) !important;
+    width: 274px !important;
+    min-width: 274px !important;
+    overflow-x: hidden !important;
+}
+[data-testid="stSidebar"]::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 220px;
+    background-image: var(--dw-bg-scroll, none);
+    background-size: cover;
+    background-position: center bottom;
+    opacity: 0.14;
+    pointer-events: none;
+    mask-image: linear-gradient(0deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,0) 100%);
+    -webkit-mask-image: linear-gradient(0deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,0) 100%);
+}
+[data-testid="stSidebarContent"] {
+    background: transparent !important;
+    padding-top: 72px !important;
+    overflow-x: hidden !important;
+    position: relative;
+    z-index: 2;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    padding: 8px 14px 24px 14px !important;
+    overflow-x: hidden !important;
+}
+[data-testid="stSidebarCollapseButton"] button,
+[data-testid="stSidebarCollapsedControl"] button {
+    color: #e4cc92 !important;
+}
+[data-testid="stSidebarCollapseButton"] button:hover,
+[data-testid="stSidebarCollapsedControl"] button:hover {
+    background: rgba(201, 163, 91, .16) !important;
+    color: #fbf5e8 !important;
+}
+[data-testid="stSidebar"] .stButton > button,
+[data-testid="stSidebar"] [data-testid^="stBaseButton"] {
+    background: transparent !important;
+    color: #d6dfd9 !important;
+    border: 1px solid transparent !important;
+    border-radius: 8px !important;
+    transition: all .18s ease !important;
+}
+[data-testid="stSidebar"] .stButton > button p,
+[data-testid="stSidebar"] [data-testid^="stBaseButton"] p {
+    color: inherit !important;
+}
+[data-testid="stSidebar"] .stButton > button:hover,
+[data-testid="stSidebar"] [data-testid^="stBaseButton"]:hover {
+    background: rgba(201, 163, 91, .12) !important;
+    border-color: rgba(201, 163, 91, .28) !important;
+    color: #fbf4e4 !important;
+}
+[data-testid="stSidebar"] button[data-testid^="stBaseButton-primary"] {
+    background: linear-gradient(90deg, rgba(201, 163, 91, .22) 0%, rgba(201, 163, 91, .08) 100%) !important;
+    border: 1px solid rgba(201, 163, 91, .45) !important;
+    border-left: 3.5px solid #c8463c !important;
+    color: #fbf5e8 !important;
+}
+[data-testid="stSidebar"] button[data-testid^="stBaseButton-primary"] p {
+    color: #fbf5e8 !important;
+    font-weight: 600 !important;
+}
+.st-key-sb_new [data-testid^="stBaseButton"] {
+    background: linear-gradient(180deg, #b83e35 0%, #8f2b24 100%) !important;
+    border: 1px solid #d9b56c !important;
+    border-left: 1px solid #d9b56c !important;
+    color: #fbf5e8 !important;
+    justify-content: center !important;
+    box-shadow: 0 4px 14px -4px rgba(176, 58, 50, .65) !important;
+}
+.st-key-sb_new [data-testid^="stBaseButton"] p {
+    color: #fbf5e8 !important;
+    font-family: var(--dw-serif) !important;
+    letter-spacing: 0.12em !important;
+    text-align: center !important;
+}
+.st-key-sb_new [data-testid^="stBaseButton"]:hover {
+    background: linear-gradient(180deg, #c9473d 0%, #a2332b 100%) !important;
+}
+[data-testid="stSidebar"] .sb-label {
+    font-family: var(--dw-serif) !important;
+    color: #e4cc92 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.14em !important;
+    padding: 14px 6px 6px 6px !important;
+}
+[data-testid="stSidebar"] .sb-empty {
+    color: #cad5d0 !important;
+    font-size: 12px !important;
+    line-height: 1.65 !important;
+    padding: 4px 6px 8px 6px !important;
+    word-break: break-word !important;
+}
+[data-testid="stSidebar"] .sb-func-row {
+    color: #cad5d1 !important;
+    border-bottom: 1px dashed rgba(201, 163, 91, .16) !important;
+}
+[data-testid="stSidebar"] .sb-func-row b {
+    color: #e5cb8d !important;
+}
+.sb-colophon {
+    margin-top: 26px;
+    padding: 14px 10px 6px 10px;
+    border-top: 1px solid rgba(201, 163, 91, .28);
+    text-align: center;
+    font-family: var(--dw-serif);
+    font-size: 11.5px;
+    color: #d9c38d;
+    letter-spacing: 0.14em;
+    line-height: 1.9;
+}
+.sb-colophon-seal {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    line-height: 17px;
+    text-align: center;
+    background: #b03a32;
+    color: #fbf5e8;
+    border: 1px solid #e0be78;
+    border-radius: 2px;
+    font-size: 10px;
+    letter-spacing: 0;
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+
+/* ================== 登录双栏 · 东吴立轴画卷 ================== */
+.st-key-dw_login_shell {
+    max-width: 1100px !important;
+    margin: 4px auto 0 auto !important;
+}
+.st-key-dw_login_shell > [data-testid="stHorizontalBlock"] {
+    align-items: stretch !important;
+    gap: 26px !important;
+}
+
+/* 左侧：装裱立轴青绿山水画卷 */
+.dw-scroll-panel {
+    position: relative;
+    min-height: 560px;
+    height: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: #142b38;
+    background-image: var(--dw-bg-scroll, none);
+    background-size: cover;
+    background-position: center 42%;
+    border: 2px solid #c9a35b;
+    box-shadow:
+        inset 0 0 0 6px rgba(16, 36, 48, .22),
+        inset 0 0 0 7px rgba(229, 203, 141, .55),
+        var(--dw-shadow-scroll);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 26px 28px 24px 28px;
+    animation: dwReveal .7s cubic-bezier(.22, 1, .36, 1) both;
+}
+.dw-scroll-panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(14, 30, 42, .48) 0%, rgba(14, 30, 42, .06) 36%, rgba(12, 26, 36, .34) 64%, rgba(10, 22, 31, .90) 100%),
+        radial-gradient(480px 320px at 88% 12%, rgba(201, 163, 91, .16), transparent 72%);
+    pointer-events: none;
+}
+.dw-scroll-panel::after {
+    content: "";
+    position: absolute;
+    inset: 11px;
+    border: 1px solid rgba(229, 203, 141, .45);
+    border-radius: 8px;
+    pointer-events: none;
+}
+.dw-scroll-top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+.dw-scroll-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(14, 30, 42, .68);
+    border: 1px solid rgba(229, 203, 141, .58);
+    color: #f3dfad;
+    font-family: var(--dw-serif);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    backdrop-filter: blur(8px);
+}
+.dw-scroll-kicker i {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d44b40;
+    box-shadow: 0 0 8px #d44b40;
+}
+.dw-vert-couplet {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    font-family: var(--dw-serif);
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    line-height: 1.75;
+    color: #fbf3df;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .68);
+    background: rgba(12, 26, 36, .42);
+    border: 1px solid rgba(229, 203, 141, .35);
+    border-radius: 6px;
+    padding: 12px 9px;
+    backdrop-filter: blur(5px);
+}
+.dw-scroll-bottom {
+    position: relative;
+    z-index: 2;
+    margin-top: auto;
+}
+.dw-scroll-headline-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+.dw-seal-lg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 5px;
+    background: linear-gradient(145deg, #c6453b 0%, #982b23 100%);
+    color: #fbf5e8;
+    font-family: var(--dw-serif);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    letter-spacing: 0.06em;
+    box-shadow:
+        inset 0 0 0 1.5px rgba(251, 245, 232, .56),
+        0 4px 14px rgba(152, 43, 35, .58);
+    transform: rotate(-3deg);
+    flex: 0 0 auto;
+}
+.dw-scroll-title {
+    font-family: var(--dw-serif);
+    font-size: 31px;
+    font-weight: 700;
+    color: #fbf4e4;
+    letter-spacing: 0.14em;
+    line-height: 1.24;
+    text-shadow: 0 3px 16px rgba(0, 0, 0, .55);
+}
+.dw-scroll-sub {
+    font-family: var(--dw-serif);
+    font-size: 13.5px;
+    color: #e9dec4;
+    letter-spacing: 0.06em;
+    line-height: 1.7;
+    margin: 6px 0 16px 0;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+}
+.dw-pillars {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+.dw-pillar {
+    background: rgba(14, 30, 42, .62);
+    border: 1px solid rgba(229, 203, 141, .38);
+    border-top: 2px solid #c9a35b;
+    border-radius: 8px;
+    padding: 10px 10px 9px 10px;
+    backdrop-filter: blur(8px);
+}
+.dw-pillar-k {
+    font-family: var(--dw-serif);
+    font-size: 14px;
+    font-weight: 700;
+    color: #f0d79b;
+    letter-spacing: 0.14em;
+    margin-bottom: 2px;
+}
+.dw-pillar-v {
+    font-size: 11.5px;
+    color: #dce4e1;
+    line-height: 1.45;
+}
+.dw-scroll-stat {
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--dw-serif);
+    font-size: 12px;
+    color: #f3dfad;
+    letter-spacing: 0.04em;
+}
+.dw-scroll-stat b {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #b03a32;
+    border: 1px solid #e0be78;
+    color: #fbf5e8;
+    font-weight: 700;
+}
+
+/* 右侧：书院入塾签帖卡片 */
+.st-key-auth {
+    position: relative !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 24px 22px 24px !important;
+    background:
+        linear-gradient(#c9a35b, #c9a35b) left 10px bottom 10px / 14px 1.5px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) left 10px bottom 10px / 1.5px 14px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) right 10px bottom 10px / 14px 1.5px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) right 10px bottom 10px / 1.5px 14px no-repeat,
+        linear-gradient(180deg, #fdf8ec 0%, #f7efe0 100%) !important;
+    border: 1.5px solid #c9a35b !important;
+    border-radius: 14px !important;
+    box-shadow: var(--dw-shadow-card) !important;
+    overflow: hidden !important;
+}
+.st-key-auth::before,
+.st-key-auth::after {
+    display: none !important;
+    content: none !important;
+}
+.dw-auth-crown {
+    margin: 0 -24px 14px -24px;
+    padding: 18px 24px 16px 24px;
+    background: linear-gradient(135deg, #102533 0%, #1d4656 62%, #24544c 100%);
+    border-bottom: 2px solid #c9a35b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: inset 0 -4px 0 -2px rgba(229, 203, 141, .35);
+}
+.dw-auth-crown-title {
+    font-family: var(--dw-serif);
+    font-size: 20px;
+    font-weight: 700;
+    color: #fbf4e4;
+    letter-spacing: 0.14em;
+    line-height: 1.3;
+}
+.dw-auth-crown-sub {
+    font-size: 12px;
+    color: #e4cc92;
+    letter-spacing: 0.06em;
+    margin-top: 3px;
+}
+.dw-auth-crown-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: #b03a32;
+    border: 1px solid #e5cb8d;
+    color: #fbf5e8;
+    font-family: var(--dw-serif);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .28);
+    flex: 0 0 auto;
+}
+.st-key-auth [data-testid="stForm"] {
+    border: none !important;
+    padding: 4px 0 0 0 !important;
+    background: transparent !important;
+}
+.demo-entry-hint {
+    background: linear-gradient(90deg, #e7f0ed 0%, #f1ead9 100%) !important;
+    border: 1px solid rgba(43, 98, 86, .28) !important;
+    border-left: 3px solid #b03a32 !important;
+    border-radius: 8px !important;
+    color: #1c3a37 !important;
+    font-size: 12.5px !important;
+    padding: 8px 12px !important;
+    margin: 6px 0 8px 0 !important;
+}
+.demo-entry-hint::before {
+    background: #b03a32 !important;
+}
+
+/* ================== 学生对话页 · 全景画卷横幅 ================== */
+.dw-welcome-banner {
+    position: relative;
+    min-height: 196px;
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: #142c3b;
+    background-image: var(--dw-bg-panorama, none);
+    background-size: cover;
+    background-position: center 48%;
+    border: 1.5px solid #c9a35b;
+    box-shadow: var(--dw-shadow-scroll);
+    padding: 26px 32px;
+    margin: 10px auto 14px auto;
+    max-width: 880px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    animation: dwReveal .65s cubic-bezier(.22, 1, .36, 1) both;
+}
+.dw-welcome-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(13, 30, 41, .76) 0%, rgba(22, 52, 66, .58) 52%, rgba(16, 40, 38, .74) 100%);
+    pointer-events: none;
+}
+.dw-welcome-banner::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1px solid rgba(229, 203, 141, .46);
+    border-radius: 9px;
+    pointer-events: none;
+}
+.dw-wb-inner {
+    position: relative;
+    z-index: 2;
+}
+.dw-wb-head {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+.dw-wb-title {
+    font-family: var(--dw-serif);
+    font-size: 29px;
+    font-weight: 700;
+    color: #fbf4e4;
+    letter-spacing: 0.12em;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, .55);
+}
+.dw-wb-sub {
+    font-size: 13px;
+    color: #e9dec4;
+    margin-top: 8px;
+    letter-spacing: 0.04em;
+}
+.dw-wb-verse {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 4px 16px;
+    border-radius: 999px;
+    background: rgba(12, 26, 36, .52);
+    border: 1px solid rgba(229, 203, 141, .45);
+    font-family: var(--dw-serif);
+    font-size: 13.5px;
+    color: #f3dfad;
+    letter-spacing: 0.10em;
+}
+.dw-wb-verse span {
+    font-size: 11.5px;
+    color: #d6cdb6;
+    margin-left: 8px;
+    letter-spacing: 0.04em;
+}
+
+/* 通用 hero() 样式升级（内页与回落） */
+.hero {
+    position: relative;
+    isolation: isolate;
+    text-align: center !important;
+    padding: 18px 12px 12px 12px !important;
+}
+.hero::before,
+.hero::after { display: none !important; content: none !important; }
+.hero-head {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+.hero-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    background: linear-gradient(145deg, #c6453b 0%, #982b23 100%);
+    color: #fbf5e8;
+    font-family: var(--dw-serif);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.05;
+    box-shadow: inset 0 0 0 1.4px rgba(251,245,232,.52), 0 3px 10px rgba(152,43,35,.48);
+    transform: rotate(-3deg);
+    flex: 0 0 auto;
+}
+.hero-seal.is-wide { width: auto; height: 28px; padding: 0 9px; font-size: 11px; }
+.hero-title {
+    font-family: var(--dw-serif) !important;
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.12em !important;
+    color: #162e3c !important;
+    -webkit-text-fill-color: #162e3c !important;
+    background: none !important;
+}
+.hero-orn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 9px auto 8px auto;
+    max-width: 260px;
+}
+.hero-orn-line {
+    flex: 1 1 auto;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(201,163,91,0), rgba(169,130,58,.85));
+}
+.hero-orn-line.is-r {
+    background: linear-gradient(90deg, rgba(169,130,58,.85), rgba(201,163,91,0));
+}
+.hero-orn-mark {
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid #b03a32;
+    transform: rotate(45deg);
+    background: #c9a35b;
+}
+.hero-note { font-size: 13.5px !important; color: var(--dw-ink-2) !important; }
+
+/* ================== 顶部课程/教师双栏 ================== */
+.st-key-course_bar {
+    max-width: 880px !important;
+    margin: 0 auto 6px auto !important;
+}
+.st-key-course_bar [data-testid="stHorizontalBlock"] {
+    align-items: flex-start !important;
+    gap: 14px !important;
+}
+.st-key-course_bar .sb-label {
+    font-family: var(--dw-serif) !important;
+    color: #1b4657 !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    padding: 2px 2px 5px 2px !important;
+}
+.st-key-course_bar [data-testid="stExpander"] {
+    background: linear-gradient(180deg, #fdf8ec 0%, #f5ecda 100%) !important;
+    border: 1px solid #c9a35b !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 14px -8px rgba(16, 36, 48, .28) !important;
+}
+.st-key-course_bar [data-testid="stExpander"] summary {
+    padding: 10px 14px !important;
+    min-height: 42px !important;
+    color: var(--dw-ink) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+}
+.st-key-course_bar [data-testid="stExpander"] summary p {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* ================== 学生端五项二级导航（漆器金边托盘） ================== */
+.st-key-subnav {
+    background: linear-gradient(90deg, #132c3a 0%, #1d4252 50%, #132c3a 100%) !important;
+    border: 1.5px solid #c9a35b !important;
+    border-radius: 999px !important;
+    padding: 4px !important;
+    margin: 8px auto 12px auto !important;
+    box-shadow: 0 6px 20px -10px rgba(12, 26, 36, .48) !important;
+}
+.st-key-subnav .stButton > button,
+.st-key-subnav [data-testid^="stBaseButton"] {
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: #e4dcc8 !important;
+    box-shadow: none !important;
+    padding: 6px 18px !important;
+}
+.st-key-subnav [data-testid^="stBaseButton"] p,
+.st-key-subnav [data-testid^="stBaseButton"] [data-testid="stMarkdownContainer"] {
+    color: #e4dcc8 !important;
+}
+.st-key-subnav [data-testid^="stBaseButton"]:hover {
+    background: rgba(201, 163, 91, .20) !important;
+    color: #fbf5e8 !important;
+}
+.st-key-subnav [data-testid^="stBaseButton"]:hover p { color: #fbf5e8 !important; }
+.stApp .st-key-subnav button[data-testid^="stBaseButton-primary"] {
+    background: linear-gradient(180deg, #fbf4e4 0%, #efe2c4 100%) !important;
+    color: #163344 !important;
+    border: 1px solid #e0be78 !important;
+    border-bottom: 2.5px solid #b03a32 !important;
+    box-shadow: 0 2px 10px -2px rgba(0, 0, 0, .35) !important;
+}
+.stApp .st-key-subnav button[data-testid^="stBaseButton-primary"] p,
+.stApp .st-key-subnav button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"] {
+    color: #163344 !important;
+    font-weight: 700 !important;
+}
+
+/* ================== 泥金书签示例卡片（完整不截断） ================== */
+.st-key-composer,
+.st-key-thread,
+.st-key-taskcard {
+    max-width: 880px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+.st-key-composer [data-testid="stHorizontalBlock"] {
+    gap: 12px !important;
+}
+.st-key-composer .stButton > button,
+.st-key-composer [data-testid^="stBaseButton"] {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    height: auto !important;
+    min-height: 58px !important;
+    padding: 11px 14px !important;
+    background: linear-gradient(180deg, #fdf8ec 0%, #f3ead5 100%) !important;
+    border: 1px solid #cbb689 !important;
+    border-top: 3px solid #1b4657 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 6px 16px -10px rgba(16, 36, 48, .28) !important;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+}
+.st-key-composer [data-testid="stColumn"]:nth-child(2) .stButton > button {
+    border-top-color: #2b6256 !important;
+}
+.st-key-composer [data-testid="stColumn"]:nth-child(3) .stButton > button {
+    border-top-color: #b03a32 !important;
+}
+.st-key-composer .stButton > button p,
+.st-key-composer [data-testid^="stBaseButton"] p {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    font-family: var(--dw-serif) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.5 !important;
+    color: #1c2c34 !important;
+}
+.st-key-composer .stButton > button:hover,
+.st-key-composer [data-testid^="stBaseButton"]:hover {
+    transform: translateY(-2px) !important;
+    border-color: #c9a35b !important;
+    box-shadow: 0 10px 24px -10px rgba(16, 36, 48, .38), 0 0 0 1px rgba(201, 163, 91, .35) !important;
+}
+
+/* ================== 按钮、输入框、聊天框 ================== */
+.stButton > button,
+.stFormSubmitButton > button,
+[data-testid^="stBaseButton"] {
+    background: var(--dw-silk) !important;
+    border: 1px solid var(--dw-line-strong) !important;
+    color: var(--dw-ink) !important;
+    border-radius: 8px !important;
+}
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    border-color: var(--dw-gold) !important;
+    background: #fffaf0 !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"],
+.stApp [data-testid="stMain"] .stFormSubmitButton > button[data-testid^="stBaseButton-primary"] {
+    background: linear-gradient(180deg, #1f5062 0%, #12313e 100%) !important;
+    border: 1px solid #c9a35b !important;
+    color: #fbf4e4 !important;
+    font-family: var(--dw-serif) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.08em !important;
+    box-shadow: var(--dw-shadow-btn) !important;
+    min-height: 42px !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"] p,
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"] {
+    color: #fbf4e4 !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"]:hover,
+.stApp [data-testid="stMain"] .stFormSubmitButton > button[data-testid^="stBaseButton-primary"]:hover {
+    background: linear-gradient(180deg, #275f73 0%, #163b4b 100%) !important;
+    border-color: #e5cb8d !important;
+    box-shadow: 0 6px 18px -6px rgba(16, 36, 48, .50), 0 0 0 1px rgba(229, 203, 141, .4) !important;
+    transform: translateY(-1px);
+}
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] > div > div,
+[data-testid="stMultiSelect"] > div > div {
+    background: #fffaf0 !important;
+    border: 1px solid #c9bc9d !important;
+    border-radius: 8px !important;
+    color: var(--dw-ink) !important;
+}
+[data-testid="stTextInput"] input:focus,
+[data-testid="stTextArea"] textarea:focus,
+[data-testid="stSelectbox"] > div > div:focus-within {
+    border-color: #1b4657 !important;
+    box-shadow: 0 0 0 3px rgba(201, 163, 91, .28) !important;
+}
+[data-testid="stChatInput"] {
+    background: linear-gradient(180deg, #fffbf2 0%, #f7efe0 100%) !important;
+    border: 1.5px solid #c9a35b !important;
+    border-radius: 14px !important;
+    box-shadow: 0 12px 30px -14px rgba(16, 36, 48, .35) !important;
+}
+[data-testid="stChatInput"]:focus-within {
+    border-color: #1b4657 !important;
+    box-shadow: 0 0 0 3px rgba(201, 163, 91, .28), 0 14px 32px -14px rgba(16, 36, 48, .38) !important;
+}
+[data-testid="stChatInput"] button {
+    background: linear-gradient(180deg, #b83e35 0%, #922d26 100%) !important;
+    border: 1px solid #e0be78 !important;
+    color: #fbf5e8 !important;
+    border-radius: 9px !important;
+}
+
+/* 提示条与课代表栏 */
+.note {
+    border-radius: 9px !important;
+    padding: 8px 14px !important;
+    font-size: 12.5px !important;
+}
+.note-info {
+    background: #e7f0ed !important;
+    border: 1px solid rgba(43, 98, 86, .30) !important;
+    border-left: 3.5px solid #1b4657 !important;
+    color: #193836 !important;
+}
+.note-warn {
+    background: rgba(252, 242, 220, .94) !important;
+    border: 1px solid #d4b472 !important;
+    border-left: 3.5px solid #8c5c1e !important;
+    color: #634014 !important;
+}
+.rep-tip {
+    max-width: 880px !important;
+    margin: 0 auto 12px auto !important;
+    background: linear-gradient(90deg, #fdf3dc 0%, #f7ead0 100%) !important;
+    border: 1px solid #d4b472 !important;
+    border-left: 4px solid #b03a32 !important;
+    border-radius: 10px !important;
+    color: #4f3616 !important;
+    box-shadow: 0 4px 12px -8px rgba(16, 36, 48, .22) !important;
+}
+.rep-tip b {
+    color: #a02f27 !important;
+    font-family: var(--dw-serif) !important;
+}
+
+/* 教师端分区、KPI、对话气泡 */
+.section {
+    border-bottom: 1.5px solid #c9a35b !important;
+    padding-bottom: 8px !important;
+}
+.section-index {
+    font-family: var(--dw-serif) !important;
+    background: linear-gradient(145deg, #1b4657 0%, #102533 100%) !important;
+    color: #e5cb8d !important;
+    border: 1px solid #c9a35b !important;
+    border-radius: 5px !important;
+}
+.section-name {
+    font-family: var(--dw-serif) !important;
+    color: #132a38 !important;
+    letter-spacing: 0.06em !important;
+}
+.gd-kpi, .stat-card, .info-card, .gd-card, .gd-report,
+.msg-card, .advice-card, .task-done, .stagebar, .answer-hl {
+    background: linear-gradient(180deg, #fdf8ec 0%, #f4ebd8 100%) !important;
+    border: 1px solid #cfb88c !important;
+    box-shadow: 0 6px 18px -12px rgba(16, 36, 48, .26) !important;
+}
+.gd-kpi, .stat-card { border-top: 2.5px solid #c9a35b !important; }
+.gd-kpi.is-accent, .info-card.is-accent { border-top: 2.5px solid #b03a32 !important; }
+.gd-kpi-val, .stat-value, .info-card-main {
+    font-family: var(--dw-serif) !important;
+    color: #163747 !important;
+}
+[data-testid="stChatMessage"] {
+    background: rgba(253, 248, 236, .95) !important;
+    border: 1px solid #cfb88c !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 16px -10px rgba(16, 36, 48, .22) !important;
+}
+
+@keyframes dwReveal {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* 响应式 */
+@media (max-width: 900px) {
+    .dw-scroll-panel { min-height: 360px; padding: 20px; }
+    .dw-vert-couplet { display: none; }
+    .dw-pillars { grid-template-columns: 1fr; }
+    .dw-scroll-title { font-size: 24px; }
+}
+@media (max-width: 768px) {
+    .block-container, [data-testid="stMainBlockContainer"] { padding: 70px 14px 44px 14px !important; }
+    .dw-wb-title { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 </style>
 """), unsafe_allow_html=True)
+
+
+# ---------- 东吴画卷本地资产加载（Base64 注入，兼容 Streamlit Cloud 无需额外静态服务） ----------
+@st.cache_data(show_spinner=False)
+def _dw_asset_data_uri(filename: str) -> str:
+    try:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        path = os.path.join(base_dir, "assets", filename)
+        if not os.path.exists(path):
+            return ""
+        with open(path, "rb") as _f:
+            b64 = base64.b64encode(_f.read()).decode("ascii")
+        ext = os.path.splitext(filename)[1].lower().lstrip(".") or "webp"
+        mime = {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(ext, "image/webp")
+        return f"data:{mime};base64,{b64}"
+    except Exception:
+        return ""
+
+
+_DW_URI_PANORAMA = _dw_asset_data_uri("dongwu_panorama.webp")
+_DW_URI_SCROLL = _dw_asset_data_uri("dongwu_scroll.webp")
+if _DW_URI_PANORAMA or _DW_URI_SCROLL:
+    _bg_vars = []
+    if _DW_URI_PANORAMA:
+        _bg_vars.append(f"--dw-bg-panorama: url('{_DW_URI_PANORAMA}');")
+    if _DW_URI_SCROLL:
+        _bg_vars.append(f"--dw-bg-scroll: url('{_DW_URI_SCROLL}');")
+    st.markdown(f"<style>:root, .stApp {{ {' '.join(_bg_vars)} }}</style>", unsafe_allow_html=True)
+
+
+def render_dongwu_scroll_panel(mode: str = "student", blocked: int = 0) -> None:
+    """登录页左侧装裱立轴画卷展示区。"""
+    if mode == "teacher":
+        kicker = tr("东吴书院 · 师道讲堂", "Dongwu Academy · Faculty Studio")
+        couplet = tr("传道受业", "Teach with Grace")
+        seal_txt = tr("师道<br>印记", "EDU")
+        title = tr("师机共育 · 智启新知", "Dongwu Teaching Studio")
+        sub = tr(
+            "融姑苏书院文脉与智能学情测量，备课、命题、雷达诊断与学业帮扶一屏贯通。",
+            "Combining scholarly heritage with PLKT analytics for lesson prep, tasks, and mentoring.",
+        )
+        p1 = (tr("备课", "Prep"), tr("依讲义生成教案重难点", "Source-grounded lesson plans"))
+        p2 = (tr("诊断", "Diagnose"), tr("PLKT 雷达精准画像", "PLKT mastery radar"))
+        p3 = (tr("帮扶", "Support"), tr("风险预警与谈话提纲", "Risk alerts & advising"))
+    else:
+        kicker = tr("苏州大学 · 东吴书院数字学伴", "Soochow · Dongwu Digital Academy")
+        couplet = tr("养天地正气", "Cultivate Righteousness")
+        seal_txt = tr("东吴<br>书院", "WU")
+        title = tr("课程导学智能体", "Course AI Tutor")
+        sub = tr(
+            "师—机—生三元协同 · 取吴门青绿山水意境，践博学审问、慎思明辨之学风。",
+            "Teacher–AI–Student collaboration grounded in verified course lectures and guided reflection.",
+        )
+        p1 = (tr("格物", "Ground"), tr("本地讲义 RAG 溯源", "Local RAG citations"))
+        p2 = (tr("启思", "Guide"), tr("五步启发式导学", "5-step Socratic tutoring"))
+        p3 = (tr("明辨", "Measure"), tr("PLKT 掌握度诊断", "PLKT mastery tracking"))
+
+    stat_html = ""
+    if blocked:
+        stat_html = (
+            '<div class="dw-scroll-stat">'
+            + tr(
+                f"已拦截 <b>{blocked}</b> 次「直接要答案」请求 · 引而不发，恪守启发之道",
+                f"Redirected <b>{blocked}</b> direct-answer requests · guiding your own reasoning",
+            )
+            + "</div>"
+        )
+    couplet_html = (
+        f'<div class="dw-vert-couplet" aria-hidden="true">{html.escape(couplet)}</div>'
+        if lang() == "zh" else ""
+    )
+    st.markdown(
+        f"""
+        <div class="dw-scroll-panel">
+            <div class="dw-scroll-top">
+                <div class="dw-scroll-kicker"><i></i><span>{html.escape(kicker)}</span></div>
+                {couplet_html}
+            </div>
+            <div class="dw-scroll-bottom">
+                <div class="dw-scroll-headline-row">
+                    <span class="dw-seal-lg" aria-hidden="true">{seal_txt}</span>
+                    <div class="dw-scroll-title">{html.escape(title)}</div>
+                </div>
+                <div class="dw-scroll-sub">{html.escape(sub)}</div>
+                <div class="dw-pillars">
+                    <div class="dw-pillar"><div class="dw-pillar-k">{html.escape(p1[0])}</div><div class="dw-pillar-v">{html.escape(p1[1])}</div></div>
+                    <div class="dw-pillar"><div class="dw-pillar-k">{html.escape(p2[0])}</div><div class="dw-pillar-v">{html.escape(p2[1])}</div></div>
+                    <div class="dw-pillar"><div class="dw-pillar-k">{html.escape(p3[0])}</div><div class="dw-pillar-v">{html.escape(p3[1])}</div></div>
+                </div>
+                {stat_html}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_dongwu_welcome_banner(course_name: str) -> None:
+    """学生端对话页全景吴门山水展陈横幅。"""
+    seal_txt = tr("悟学", "Q&A")
+    title = tr("有何疑惑，不妨一问？", "How can I help you today?")
+    sub = tr(
+        f"当前研习《{course_name}》｜学伴依讲义而答，引而不发，助你自悟其理",
+        f"Studying {course_label(course_name)} | Grounded in course lectures to guide your own reasoning",
+    )
+    verse = tr("问渠那得清如许，为有源头活水来", "From a living spring the stream runs clear")
+    vsrc = tr("—— 朱熹《观书有感》", "— Zhu Xi")
+    st.markdown(
+        f"""
+        <div class="dw-welcome-banner">
+            <div class="dw-wb-inner">
+                <div class="dw-wb-head">
+                    <span class="dw-seal-lg" style="width:38px;height:38px;font-size:12px" aria-hidden="true">{html.escape(seal_txt)}</span>
+                    <div class="dw-wb-title">{html.escape(title)}</div>
+                </div>
+                <div class="dw-wb-sub">{html.escape(sub)}</div>
+                <div class="dw-wb-verse">「{html.escape(verse)}」<span>{html.escape(vsrc)}</span></div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ================= 3. 通用小组件 =================
@@ -3371,28 +4535,46 @@ def notice(text: str, tone: str = "info") -> None:
     st.markdown(f'<div class="note note-{tone}">{text}</div>', unsafe_allow_html=True)
 
 
-def hero(title: str, note: str = "") -> None:
+def hero(title: str, note: str = "", seal: str = "", motto: str = "", verse: str = "", verse_src: str = "") -> None:
+    seal_html = ""
+    if seal:
+        wide_cls = " is-wide" if len(seal) > 2 else ""
+        seal_html = f'<span class="hero-seal{wide_cls}" aria-hidden="true">{html.escape(seal)}</span>'
     note_html = f'<div class="hero-note">{note}</div>' if note else ""
+    motto_html = f'<div class="hero-motto">{html.escape(motto)}</div>' if motto else ""
+    verse_html = ""
+    if verse:
+        src_html = f'<span class="hero-verse-src">{html.escape(verse_src)}</span>' if verse_src else ""
+        verse_html = f'<div class="hero-verse">「{html.escape(verse)}」{src_html}</div>'
     st.markdown(
-        f'<div class="hero"><div class="hero-title">{title}</div>{note_html}</div>',
+        f'<div class="hero">'
+        f'<div class="hero-head">{seal_html}<div class="hero-title">{title}</div></div>'
+        f'<div class="hero-orn" aria-hidden="true"><span class="hero-orn-line"></span>'
+        f'<span class="hero-orn-mark"></span><span class="hero-orn-line is-r"></span></div>'
+        f'{note_html}{motto_html}{verse_html}</div>',
         unsafe_allow_html=True,
     )
 
 
 def quick_hints() -> None:
-    """空会话时的示例问题：点一下直接发出，省去现场打字。"""
+    """空会话时的示例问题：泥金书签式卡片，点一下直接发出。"""
     topics = list(TOPIC_TERMS)[:3]
+    _tags = [tr("壹 · ", "I · "), tr("贰 · ", "II · "), tr("叁 · ", "III · ")]
     if lang() == "en":
-        examples = [f"What is the core idea of {topic_label(t)}?" for t in topics]
+        examples = [f"{_tags[i]}{topic_label(t)} basics?" for i, t in enumerate(topics)]
     else:
-        examples = [f"{t} 的核心原理是什么？" for t in topics]
-    st.caption(tr("可以直接提问，也可以点一个示例开始：", "Ask directly, or pick an example to start:"))
+        examples = [f"{_tags[i]}{t}核心原理" for i, t in enumerate(topics)]
+    st.caption(tr("可以直接提问，也可以轻点一方泥金书签启思：", "Ask directly, or click a bookmark prompt to begin:"))
     cols = st.columns(len(examples))
     for i, (col, text) in enumerate(zip(cols, examples)):
         if col.button(
             text, key=f"quick_{i}", use_container_width=True
         ):
-            st.session_state.pending_question = text
+            clean = re.sub(r"^(壹|贰|叁|I|II|III)\s*·\s*", "", text)
+            st.session_state.pending_question = (
+                f"{clean}是什么？"
+                if lang() == "zh" else clean
+            )
             st.rerun()
 
 
@@ -9188,7 +10370,7 @@ def _svg_radar_html(series: list, title: str) -> str:
     cx, cy, r = 216, 178, 112
     # 颜色 + 线型 + 顶点形状三重编码：同屏多人时，即使局部重叠也能认出是谁
     palette = [
-        ("#0055ff", "none", "circle"),
+        ("#284B63", "none", "circle"),
         ("#e8590c", "8 5", "square"),
         ("#0b7285", "2 4", "diamond"),
         ("#6741d9", "6 3", "triangle"),
@@ -9309,7 +10491,7 @@ def render_radar(scores: dict, title: str) -> None:
         )
         fig.update_traces(
             fill="toself",
-            line_color="#0055ff",
+            line_color="#284B63",
             fillcolor="rgba(0, 85, 255, 0.12)",
         )
         fig.update_layout(
@@ -9365,7 +10547,7 @@ def render_radar_compare(series: list, title: str) -> None:
             line_close=True,
             range_r=[0, 100],
             title=title,
-            color_discrete_sequence=["#0055ff", "#e8590c", "#0b7285", "#6741d9", "#2b8a3e"],
+            color_discrete_sequence=["#284B63", "#A83B32", "#5B7A72", "#8F6224", "#4A6FA5"],
         )
         # 颜色 + 线型 + 顶点形状三重编码：曲线重叠时也能认出是谁
         _dashes = ["solid", "dash", "dot", "dashdot"]
@@ -14820,25 +16002,17 @@ st.markdown(
     <div class="topnav">
         <div class="topnav-inner">
             <div class="topnav-logo">
-                <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
-                    <defs>
-                        <linearGradient id="gdMarkFace" x1="4" y1="1" x2="28" y2="31" gradientUnits="userSpaceOnUse">
-                            <stop stop-color="#f2f9ff"/>
-                            <stop offset=".45" stop-color="#dcecff"/>
-                            <stop offset="1" stop-color="#bdd8ff"/>
-                        </linearGradient>
-                        <linearGradient id="gdMarkInk" x1="9" y1="10" x2="23" y2="23" gradientUnits="userSpaceOnUse">
-                            <stop stop-color="#3d7fff"/>
-                            <stop offset="1" stop-color="#1a53de"/>
-                        </linearGradient>
-                    </defs>
-                    <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="10.5"
-                          fill="url(#gdMarkFace)" stroke="#a9c8ff" stroke-width="0.9"/>
-                    <path d="M7.2 10.6c2.7.5 5.35 1.55 7.9 3.15v8.65c-2.5-1.5-5.15-2.5-7.9-3.1V10.6Z"
-                          fill="url(#gdMarkInk)" stroke="url(#gdMarkInk)" stroke-width=".6" stroke-linejoin="round"/>
-                    <path d="M24.8 10.6c-2.7.5-5.35 1.55-7.9 3.15v8.65c2.5-1.5 5.15-2.5 7.9-3.1V10.6Z"
-                          fill="url(#gdMarkInk)" stroke="url(#gdMarkInk)" stroke-width=".6" stroke-linejoin="round"/>
-                    <path d="M16 14.9v7.6" stroke="#ffffff" stroke-width="0.8" stroke-linecap="round" opacity=".55"/>
+                <svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
+                    <path d="M11 2h14l9 9v14l-9 9H11l-9-9V11l9-9Z"
+                          fill="#122936" stroke="#d9b56c" stroke-width="1.8"/>
+                    <path d="M12.4 5h11.2L31 12.4v11.2L23.6 31H12.4L5 23.6V12.4L12.4 5Z"
+                          fill="#fbf4e4" stroke="#c9a35b" stroke-width="0.9"/>
+                    <path d="M9.6 12.8c2.6.45 5.1 1.4 7.4 2.9v8.3c-2.3-1.4-4.8-2.35-7.4-2.85V12.8Z"
+                          fill="#183849"/>
+                    <path d="M26.4 12.8c-2.6.45-5.1 1.4-7.4 2.9v8.3c2.3-1.4 4.8-2.35 7.4-2.85V12.8Z"
+                          fill="#183849"/>
+                    <path d="M18 16v7.8" stroke="#e5cb8d" stroke-width="1" stroke-linecap="round"/>
+                    <rect x="23.6" y="22.8" width="5.6" height="5.6" rx="1" fill="#b03a32" stroke="#e5cb8d" stroke-width="0.6"/>
                 </svg>
             </div>
             <div class="topnav-name">{html.escape(_pack_label)}</div>
@@ -24090,6 +25264,14 @@ def render_student_sidebar() -> None:
                 st.session_state.session_auto[st.session_state.current_session] = False
                 agent_ctx(st.session_state.current_session)
                 st.rerun()
+        st.markdown(
+            '<div class="sb-colophon"><span class="sb-colophon-seal">'
+            + tr("吴", "D")
+            + "</span>"
+            + tr("东吴书院 · 养天地正气", "Dongwu Academy · Study with Clarity")
+            + "</div>",
+            unsafe_allow_html=True,
+        )
 
 
 def render_teacher_sidebar() -> None:
@@ -24159,6 +25341,14 @@ def render_teacher_sidebar() -> None:
                 f"Course 《{course_label(str(st.session_state.get('teacher_course') or DEFAULT_COURSE))}》 · "
                 f"staff ID {st.session_state.get('teacher_id', '')}",
             )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="sb-colophon"><span class="sb-colophon-seal">'
+            + tr("师", "T")
+            + "</span>"
+            + tr("东吴书院 · 法古今完人", "Dongwu Academy · Teacher Studio")
             + "</div>",
             unsafe_allow_html=True,
         )
@@ -24648,125 +25838,119 @@ if st.session_state.view == "student":
 
     # ---------- 登录 ----------
     if "student_id" not in st.session_state:
-        hero(
-            tr("课程导学智能体", "Course AI Tutor"),
-            tr(
-                f"首发课程包《{pack_display_name()}》｜填写学号、姓名、学科与授课教师工号，学伴将基于课程知识库为你答疑",
-                f"Starter pack · {pack_display_name()} | Enter your student ID, name, course and teacher ID; "
-                "the study companion answers from the course knowledge base",
-            ),
-        )
         _blocked = blocked_total()
-        if _blocked:
-            notice(
-                tr(
-                    f"实时统计：本课程已拦截 {_blocked} 次「直接要答案」的代答请求——学伴只做引导，不替你作答。",
-                    f"Live counter: {_blocked} answer-only requests were redirected — the companion guides "
-                    "you instead of answering for you.",
-                ),
-                "info",
-            )
-
-        with st.container(key="auth"):
-            input_course = st.selectbox(
-                tr("学科", "Course"),
-                COURSE_OPTIONS,
-                format_func=course_label,
-                key="login_course",
-                help=tr(
-                    "切换学科会立即同步页面顶部与课程内容；不同学科的记录、任务与教师互相隔离。",
-                    "Switching the course syncs the header and course content immediately; records, tasks "
-                    "and teachers are isolated per course.",
-                ),
-            )
-            if ensure_course_pack(str(input_course or DEFAULT_COURSE)):
-                st.rerun()
-
-            st.markdown(
-                '<div class="demo-entry-hint">'
-                + tr(
-                    f"评委演示：点一下直接进入，已内置 {SEED_LOG_LINES - 1} 条学习记录与任务数据",
-                    f"Judge demo: one click to enter with {SEED_LOG_LINES - 1} seeded learning records and tasks",
-                )
-                + "</div>",
-                unsafe_allow_html=True,
-            )
-            with st.container(key="demo_entry", horizontal=True):
-                if st.button(
-                    tr("一键体验学生端 · 2023401 陈以宁", "One-click student demo · 2023401"),
-                    key="demo_student_login",
-                    type="primary",
-                    width="stretch",
-                ):
-                    _demo_course = str(st.session_state.get("login_course") or DEFAULT_COURSE)
-                    bind_student(DEMO_STUDENT_ID, DEMO_TEACHER_ID, _demo_course)
-                    st.session_state.student_id = DEMO_STUDENT_ID
-                    st.session_state.student_name = tr(DEMO_STUDENT_NAME, DEMO_STUDENT_NAME_EN)
-                    st.session_state.student_teacher_id = DEMO_TEACHER_ID
-                    st.session_state.session_course = _demo_course
-                    ensure_course_pack(_demo_course)
-                    ensure_course_session(_demo_course)
-                    st.rerun()
-
-            with st.form(key="login_form"):
-                col1, col2 = st.columns(2)
-                with col1:
-                    input_id = st.text_input(tr("学号", "Student ID"), placeholder=tr("请输入学号", "e.g. 2023401"))
-                with col2:
-                    input_name = st.text_input(tr("姓名", "Name"), placeholder=tr("请输入姓名", "Your name"))
-
-                input_teacher = st.text_input(
-                    tr("授课教师工号", "Teacher ID"),
-                    placeholder=tr(
-                        "选填，多位用逗号分隔，如 1001,2002；留空默认 1001",
-                        "Optional, comma-separated for several teachers, e.g. 1001,2002; defaults to 1001",
-                    ),
-                    help=tr(
-                        "同一学科可有多位任课教师，他们都能看到你在这门课的学习记录；留空默认绑定演示教师。",
-                        "A course may have several teachers; they all see your records in this course. "
-                        "Leaving it empty binds the demo teacher.",
-                    ),
-                )
-
-                submit_button = st.form_submit_button(
-                    label=tr("开始对话", "Start"), type="primary", width="stretch"
-                )
-
-                if submit_button:
-                    sid_clean = (input_id or "").strip()
-                    name_clean = (input_name or "").strip()
-                    course_clean = str(st.session_state.get("login_course") or DEFAULT_COURSE).strip() or DEFAULT_COURSE
-                    raw_teacher = (input_teacher or "").replace("，", ",").replace("、", ",").replace(" ", ",")
-                    join_tids = [x.strip() for x in raw_teacher.split(",") if x.strip()] or [DEFAULT_TEACHER_ID]
-                    bad_tids = [x for x in join_tids if not re.fullmatch(r"[A-Za-z0-9]{3,20}", x)]
-                    if not sid_clean or not name_clean:
-                        notice(tr("学号和姓名不能为空，请补充后重试。", "Student ID and name are required."), "warn")
-                    elif not re.fullmatch(r"[A-Za-z0-9]{4,20}", sid_clean):
-                        notice(
-                            tr("学号格式不正确：应为 4-20 位字母或数字。", "Invalid student ID: 4-20 letters or digits."),
-                            "warn",
-                        )
-                    elif len(name_clean) > 20:
-                        notice(tr("姓名长度超出限制（最多 20 字）。", "Name is too long (max 20 characters)."), "warn")
-                    elif bad_tids:
-                        notice(
-                            tr(
-                                f"授课教师工号格式不正确：{', '.join(bad_tids)}（应为 3-20 位字母或数字）",
-                                f"Invalid teacher ID: {', '.join(bad_tids)} (3-20 letters or digits).",
-                            ),
-                            "warn",
-                        )
-                    else:
-                        # 按学科登记；同一学科可绑定多位任课教师，其它学科绑定不受影响
-                        for _tid in join_tids:
-                            bind_student(sid_clean, _tid, course_clean)
-                        st.session_state.student_id = sid_clean
-                        st.session_state.student_name = name_clean
-                        st.session_state.student_teacher_id = join_tids[0]
-                        st.session_state.session_course = course_clean
-                        ensure_course_pack(course_clean)
-                        ensure_course_session(course_clean)
+        with st.container(key="dw_login_shell"):
+            _lc, _rc = st.columns([1.22, 1.0], gap="large")
+            with _lc:
+                render_dongwu_scroll_panel(mode="student", blocked=_blocked)
+            with _rc:
+                with st.container(key="auth"):
+                    st.markdown(
+                        f'<div class="dw-auth-crown"><div>'
+                        f'<div class="dw-auth-crown-title">{tr("入塾启蒙", "Student Sign-in")}</div>'
+                        f'<div class="dw-auth-crown-sub">{tr(f"当前课程包《{pack_display_name()}》", f"Active pack · {course_label(pack_display_name())}")}</div>'
+                        f'</div><span class="dw-auth-crown-badge">{tr("学生端", "STU")}</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    input_course = st.selectbox(
+                        tr("学科", "Course"),
+                        COURSE_OPTIONS,
+                        format_func=course_label,
+                        key="login_course",
+                        help=tr(
+                            "切换学科会立即同步页面顶部与课程内容；不同学科的记录、任务与教师互相隔离。",
+                            "Switching the course syncs the header and course content immediately; records, tasks "
+                            "and teachers are isolated per course.",
+                        ),
+                    )
+                    if ensure_course_pack(str(input_course or DEFAULT_COURSE)):
                         st.rerun()
+
+                    st.markdown(
+                        '<div class="demo-entry-hint">'
+                        + tr(
+                            f"评委演示：点一下直接进入，已内置 {SEED_LOG_LINES - 1} 条学习记录与任务数据",
+                            f"Judge demo: one click to enter with {SEED_LOG_LINES - 1} seeded learning records and tasks",
+                        )
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    with st.container(key="demo_entry", horizontal=True):
+                        if st.button(
+                            tr("一键体验学生端 · 2023401 陈以宁", "One-click student demo · 2023401"),
+                            key="demo_student_login",
+                            type="primary",
+                            width="stretch",
+                        ):
+                            _demo_course = str(st.session_state.get("login_course") or DEFAULT_COURSE)
+                            bind_student(DEMO_STUDENT_ID, DEMO_TEACHER_ID, _demo_course)
+                            st.session_state.student_id = DEMO_STUDENT_ID
+                            st.session_state.student_name = tr(DEMO_STUDENT_NAME, DEMO_STUDENT_NAME_EN)
+                            st.session_state.student_teacher_id = DEMO_TEACHER_ID
+                            st.session_state.session_course = _demo_course
+                            ensure_course_pack(_demo_course)
+                            ensure_course_session(_demo_course)
+                            st.rerun()
+
+                    with st.form(key="login_form"):
+                        col1, col2 = st.columns(2)
+                        with col1:
+                            input_id = st.text_input(tr("学号", "Student ID"), placeholder=tr("请输入学号", "e.g. 2023401"))
+                        with col2:
+                            input_name = st.text_input(tr("姓名", "Name"), placeholder=tr("请输入姓名", "Your name"))
+
+                        input_teacher = st.text_input(
+                            tr("授课教师工号", "Teacher ID"),
+                            placeholder=tr(
+                                "选填，如 1001,2002（留空默认 1001）",
+                                "Optional, e.g. 1001,2002 (default: 1001)",
+                            ),
+                            help=tr(
+                                "同一学科可有多位任课教师，他们都能看到你在这门课的学习记录；留空默认绑定演示教师。",
+                                "A course may have several teachers; they all see your records in this course. "
+                                "Leaving it empty binds the demo teacher.",
+                            ),
+                        )
+
+                        submit_button = st.form_submit_button(
+                            label=tr("入塾 · 开始对话", "Start learning"), type="primary", width="stretch"
+                        )
+
+                        if submit_button:
+                            sid_clean = (input_id or "").strip()
+                            name_clean = (input_name or "").strip()
+                            course_clean = str(st.session_state.get("login_course") or DEFAULT_COURSE).strip() or DEFAULT_COURSE
+                            raw_teacher = (input_teacher or "").replace("，", ",").replace("、", ",").replace(" ", ",")
+                            join_tids = [x.strip() for x in raw_teacher.split(",") if x.strip()] or [DEFAULT_TEACHER_ID]
+                            bad_tids = [x for x in join_tids if not re.fullmatch(r"[A-Za-z0-9]{3,20}", x)]
+                            if not sid_clean or not name_clean:
+                                notice(tr("学号和姓名不能为空，请补充后重试。", "Student ID and name are required."), "warn")
+                            elif not re.fullmatch(r"[A-Za-z0-9]{4,20}", sid_clean):
+                                notice(
+                                    tr("学号格式不正确：应为 4-20 位字母或数字。", "Invalid student ID: 4-20 letters or digits."),
+                                    "warn",
+                                )
+                            elif len(name_clean) > 20:
+                                notice(tr("姓名长度超出限制（最多 20 字）。", "Name is too long (max 20 characters)."), "warn")
+                            elif bad_tids:
+                                notice(
+                                    tr(
+                                        f"授课教师工号格式不正确：{', '.join(bad_tids)}（应为 3-20 位字母或数字）",
+                                        f"Invalid teacher ID: {', '.join(bad_tids)} (3-20 letters or digits).",
+                                    ),
+                                    "warn",
+                                )
+                            else:
+                                # 按学科登记；同一学科可绑定多位任课教师，其它学科绑定不受影响
+                                for _tid in join_tids:
+                                    bind_student(sid_clean, _tid, course_clean)
+                                st.session_state.student_id = sid_clean
+                                st.session_state.student_name = name_clean
+                                st.session_state.student_teacher_id = join_tids[0]
+                                st.session_state.session_course = course_clean
+                                ensure_course_pack(course_clean)
+                                ensure_course_session(course_clean)
+                                st.rerun()
         st.stop()
 
     render_student_sidebar()
@@ -24790,8 +25974,8 @@ if st.session_state.view == "student":
             )
             with st.expander(
                 tr(
-                    f"课程包切换（展开换课，当前《{sess_course}》）",
-                    f"Course packs (expand to switch, now {course_label(sess_course)})",
+                    f"课程包切换 · 《{sess_course}》",
+                    f"Switch pack · {course_label(sess_course)}",
                 ),
                 expanded=False,
             ):
@@ -24864,8 +26048,12 @@ if st.session_state.view == "student":
         with _bar_r:
             _mine_tids = teachers_of(_sid_now, sess_course)
             _mine_txt = "、".join(teacher_label(t) for t in _mine_tids) or tr("未绑定", "none")
+            st.markdown(
+                f'<div class="sb-label">{tr("任课教师", "Teachers")}</div>',
+                unsafe_allow_html=True,
+            )
             with st.expander(
-                tr(f"授课老师：{_mine_txt}（可多选）", f"Teachers: {_mine_txt} (multi-select)"),
+                tr(f"授课老师：{_mine_txt}", f"Teachers: {_mine_txt}"),
                 expanded=False,
             ):
                 _cand_tids = teachers_in_course(sess_course)
@@ -25150,7 +26338,7 @@ if st.session_state.view == "student":
             if ctx["stage"]:
                 render_stagebar(ctx["stage"])
             if not msgs:
-                hero(tr("有什么可以帮您？", "How can I help you today?"))
+                render_dongwu_welcome_banner(pack_display_name())
             else:
                 with st.container(key="thread"):
                     for msg in msgs:
@@ -26470,118 +27658,125 @@ if st.session_state.view == "student":
 else:
     # ---------- 教师登录拦截 ----------
     if not st.session_state.get("teacher_logged_in"):
-        hero(
-            tr("教师端登录", "Teacher Sign-in"),
-            tr("请输入工号与姓名，进入教师工作台", "Enter your staff ID and name to open the teacher workbench"),
-        )
-        if os.path.exists(TEACHER_FILE):
-            notice(
-                tr(
-                    "已启用教师白名单校验：工号不在 teachers.json 内将被拒绝进入。",
-                    "Whitelist check is on: staff IDs not listed in teachers.json are rejected.",
-                ),
-                "info",
-            )
-        else:
-            notice(
-                tr(
-                    "当前为演示模式：未配置 teachers.json，任意 3-20 位工号均可进入。"
-                    "正式部署请下载模板并填写真实工号后放入项目根目录。",
-                    "Demo mode: teachers.json is not configured, so any 3-20 character staff ID works. "
-                    "For production, download the template, fill real staff IDs and place it in the project root.",
-                ),
-                "warn",
-            )
-            st.download_button(
-                tr("下载白名单模板", "Download whitelist template"),
-                data=json.dumps(
-                    [{"工号": "T0001", "姓名": "示例教师"}], ensure_ascii=False, indent=2
-                ).encode("utf-8"),
-                file_name="teachers.json",
-                mime="application/json",
-                key="teachers_template",
-            )
-
-        with st.container(key="auth"):
-            teacher_input_course = st.selectbox(
-                tr("学科", "Course"),
-                COURSE_OPTIONS,
-                format_func=course_label,
-                key="teacher_login_course",
-                help=tr(
-                    "选择你任教的学科：工作台只统计该学科下你名下的学生；切换后课程内容立即同步。",
-                    "Pick the course you teach: the workbench only counts your students in that course.",
-                ),
-            )
-            if ensure_course_pack(str(teacher_input_course or DEFAULT_COURSE)):
-                st.rerun()
-
-            st.markdown(
-                '<div class="demo-entry-hint">'
-                + tr(
-                    f"评委演示：一键进入教师工作台，名下已绑定 {len(DEMO_ROSTER)} 位学生",
-                    f"Judge demo: one click into the workbench, with {len(DEMO_ROSTER)} students already enrolled",
-                )
-                + "</div>",
-                unsafe_allow_html=True,
-            )
-            with st.container(key="demo_entry_teacher", horizontal=True):
-                if st.button(
-                    tr("一键体验教师端 · T0001 李四", "One-click teacher demo · T0001 Li Si"),
-                    key="demo_teacher_login",
-                    type="primary",
-                    width="stretch",
-                ):
-                    _demo_course_t = str(st.session_state.get("teacher_login_course") or DEFAULT_COURSE)
-                    for _sid in DEMO_ROSTER:
-                        for _c in DEMO_COURSES:
-                            bind_student(_sid, DEMO_TEACHER_ID, _c)
-                    register_teacher_name(DEMO_TEACHER_ID, DEMO_TEACHER_NAME_ZH)
-                    st.session_state.teacher_id = DEMO_TEACHER_ID
-                    st.session_state.teacher_name = tr(DEMO_TEACHER_NAME_ZH, DEMO_TEACHER_NAME_EN)
-                    st.session_state.teacher_course = _demo_course_t
-                    st.session_state.teacher_logged_in = True
-                    ensure_course_pack(_demo_course_t)
-                    st.rerun()
-
-            with st.form(key="teacher_login_form"):
-                t_col1, t_col2 = st.columns(2)
-                with t_col1:
-                    teacher_input_id = st.text_input(tr("工号", "Staff ID"), placeholder=tr("请输入工号", "e.g. T0001"))
-                with t_col2:
-                    teacher_input_name = st.text_input(tr("姓名", "Name"), placeholder=tr("请输入姓名", "Your name"))
-
-                teacher_submit = st.form_submit_button(
-                    label=tr("进入教师工作台", "Enter workbench"), type="primary", width="stretch"
-                )
-
-                if teacher_submit:
-                    tid_clean = (teacher_input_id or "").strip()
-                    tname_clean = (teacher_input_name or "").strip()
-                    course_clean = str(st.session_state.get("teacher_login_course") or DEFAULT_COURSE).strip() or DEFAULT_COURSE
-                    if not tid_clean or not tname_clean:
-                        notice(tr("工号和姓名不能为空，请补充后重试。", "Staff ID and name are required."), "warn")
-                    elif not re.fullmatch(r"[A-Za-z0-9]{3,20}", tid_clean):
-                        notice(
-                            tr("工号格式不正确：应为 3-20 位字母或数字。", "Invalid staff ID: 3-20 letters or digits."),
-                            "warn",
-                        )
-                    elif not teacher_allowed(tid_clean):
+        with st.container(key="dw_login_shell"):
+            _tl, _tr = st.columns([1.22, 1.0], gap="large")
+            with _tl:
+                render_dongwu_scroll_panel(mode="teacher", blocked=0)
+            with _tr:
+                with st.container(key="auth"):
+                    st.markdown(
+                        f'<div class="dw-auth-crown"><div>'
+                        f'<div class="dw-auth-crown-title">{tr("师道讲堂", "Teacher Sign-in")}</div>'
+                        f'<div class="dw-auth-crown-sub">{tr("请输入工号与姓名，步入东吴智慧教学工作台", "Enter your staff ID and name to open the workbench")}</div>'
+                        f'</div><span class="dw-auth-crown-badge">{tr("教师端", "EDU")}</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                    if os.path.exists(TEACHER_FILE):
                         notice(
                             tr(
-                                "该工号不在教师名单内，无权进入工作台。",
-                                "This staff ID is not on the whitelist and cannot enter the workbench.",
+                                "已启用教师白名单校验：工号不在 teachers.json 内将被拒绝进入。",
+                                "Whitelist check is on: staff IDs not listed in teachers.json are rejected.",
                             ),
-                            "error",
+                            "info",
                         )
                     else:
-                        st.session_state.teacher_id = tid_clean
-                        st.session_state.teacher_name = tname_clean
-                        st.session_state.teacher_course = course_clean
-                        st.session_state.teacher_logged_in = True
-                        register_teacher_name(tid_clean, tname_clean)
-                        ensure_course_pack(course_clean)
+                        notice(
+                            tr(
+                                "当前为演示模式：未配置 teachers.json，任意 3-20 位工号均可进入。",
+                                "Demo mode: teachers.json not configured; any 3-20 character staff ID works.",
+                            ),
+                            "warn",
+                        )
+                    teacher_input_course = st.selectbox(
+                        tr("学科", "Course"),
+                        COURSE_OPTIONS,
+                        format_func=course_label,
+                        key="teacher_login_course",
+                        help=tr(
+                            "选择你任教的学科：工作台只统计该学科下你名下的学生；切换后课程内容立即同步。",
+                            "Pick the course you teach: the workbench only counts your students in that course.",
+                        ),
+                    )
+                    if ensure_course_pack(str(teacher_input_course or DEFAULT_COURSE)):
                         st.rerun()
+
+                    st.markdown(
+                        '<div class="demo-entry-hint">'
+                        + tr(
+                            f"评委演示：一键进入教师工作台，名下已绑定 {len(DEMO_ROSTER)} 位学生",
+                            f"Judge demo: one click into the workbench, with {len(DEMO_ROSTER)} students already enrolled",
+                        )
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    with st.container(key="demo_entry_teacher", horizontal=True):
+                        if st.button(
+                            tr("一键体验教师端 · T0001 李四", "One-click teacher demo · T0001 Li Si"),
+                            key="demo_teacher_login",
+                            type="primary",
+                            width="stretch",
+                        ):
+                            _demo_course_t = str(st.session_state.get("teacher_login_course") or DEFAULT_COURSE)
+                            for _sid in DEMO_ROSTER:
+                                for _c in DEMO_COURSES:
+                                    bind_student(_sid, DEMO_TEACHER_ID, _c)
+                            register_teacher_name(DEMO_TEACHER_ID, DEMO_TEACHER_NAME_ZH)
+                            st.session_state.teacher_id = DEMO_TEACHER_ID
+                            st.session_state.teacher_name = tr(DEMO_TEACHER_NAME_ZH, DEMO_TEACHER_NAME_EN)
+                            st.session_state.teacher_course = _demo_course_t
+                            st.session_state.teacher_logged_in = True
+                            ensure_course_pack(_demo_course_t)
+                            st.rerun()
+
+                    with st.form(key="teacher_login_form"):
+                        t_col1, t_col2 = st.columns(2)
+                        with t_col1:
+                            teacher_input_id = st.text_input(tr("工号", "Staff ID"), placeholder=tr("请输入工号", "e.g. T0001"))
+                        with t_col2:
+                            teacher_input_name = st.text_input(tr("姓名", "Name"), placeholder=tr("请输入姓名", "Your name"))
+
+                        teacher_submit = st.form_submit_button(
+                            label=tr("登堂 · 进入教师工作台", "Enter workbench"), type="primary", width="stretch"
+                        )
+
+                        if teacher_submit:
+                            tid_clean = (teacher_input_id or "").strip()
+                            tname_clean = (teacher_input_name or "").strip()
+                            course_clean = str(st.session_state.get("teacher_login_course") or DEFAULT_COURSE).strip() or DEFAULT_COURSE
+                            if not tid_clean or not tname_clean:
+                                notice(tr("工号和姓名不能为空，请补充后重试。", "Staff ID and name are required."), "warn")
+                            elif not re.fullmatch(r"[A-Za-z0-9]{3,20}", tid_clean):
+                                notice(
+                                    tr("工号格式不正确：应为 3-20 位字母或数字。", "Invalid staff ID: 3-20 letters or digits."),
+                                    "warn",
+                                )
+                            elif not teacher_allowed(tid_clean):
+                                notice(
+                                    tr(
+                                        "该工号不在教师名单内，无权进入工作台。",
+                                        "This staff ID is not on the whitelist and cannot enter the workbench.",
+                                    ),
+                                    "error",
+                                )
+                            else:
+                                st.session_state.teacher_id = tid_clean
+                                st.session_state.teacher_name = tname_clean
+                                st.session_state.teacher_course = course_clean
+                                st.session_state.teacher_logged_in = True
+                                register_teacher_name(tid_clean, tname_clean)
+                                ensure_course_pack(course_clean)
+                                st.rerun()
+                    if not os.path.exists(TEACHER_FILE):
+                        st.download_button(
+                            tr("下载白名单模板（teachers.json）", "Download whitelist template"),
+                            data=json.dumps(
+                                [{"工号": "T0001", "姓名": "示例教师"}], ensure_ascii=False, indent=2
+                            ).encode("utf-8"),
+                            file_name="teachers.json",
+                            mime="application/json",
+                            key="teachers_template",
+                            use_container_width=True,
+                        )
         st.stop()
 
     # ---------- 教师工作台头部 ----------

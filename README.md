@@ -67,6 +67,7 @@ teacher_names.json    教师工号 → 姓名
 enrollments.json      学生 - 学科 - 教师绑定关系
 course_reps.json      各学科课代表名单（学号、姓名、任命时间、任命教师）
 student_records.csv   学习日志（交互类型、提问、回答摘要、评测结果）
+assets/               界面插图（东吴书院画卷背景，运行时以 Base64 内嵌，不依赖静态服务）
 ```
 
 ## 算法与测量层
