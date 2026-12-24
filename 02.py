@@ -8611,6 +8611,41 @@ def rank_next_items(post: dict, params: dict, topk: int = 3) -> list:
     return rows[:topk]
 
 
+# 经验贝叶斯收缩：学生只做过 1 条证据时，个体估计的信噪比极低，直接下结论会误伤。
+# λ = n/(n+k)，n 为该生证据条数；k=4 表示「攒够 4 条证据，个人信号才与班级基线各占一半」。
+SHRINK_K = 4.0
+
+
+def shrink_student_estimates(post_by_student: dict, k: float = SHRINK_K) -> list:
+    """把每个学生的掌握度向班级基线收缩，返回 [(学号, 证据数, 原始均值, 收缩后均值, λ)]。
+
+    结果按「被修正的幅度」降序，方便教师先看最需要复核的学生。
+    """
+    if not post_by_student:
+        return []
+    nodes = set()
+    for pm in post_by_student.values():
+        nodes |= set(pm)
+    if not nodes:
+        return []
+    cnt = len(post_by_student)
+    base = {
+        nd: sum(pm.get(nd, PLKT_PRIOR) for pm in post_by_student.values()) / cnt
+        for nd in nodes
+    }
+    out = []
+    for sid, pm in post_by_student.items():
+        n = len(pm)
+        if not n:
+            continue
+        raw = sum(pm.values()) / n
+        baseline = sum(base.get(nd, PLKT_PRIOR) for nd in pm) / n
+        lam = n / (n + k)
+        out.append((sid, n, raw, lam * raw + (1.0 - lam) * baseline, lam))
+    out.sort(key=lambda r: -abs(r[2] - r[3]))
+    return out
+
+
 # slip 为「会却答错」，guess 为「不会却蒙对」；先当常量用，不当已标定结果
 PLKT_SLIP, PLKT_GUESS, PLKT_PRIOR = 0.10, 0.20, 0.45
 PLKT_L0 = math.log(PLKT_PRIOR / (1.0 - PLKT_PRIOR))
@@ -9416,6 +9451,58 @@ def render_plkt_panel(frame) -> None:
                 )
                 + "</div>"
                 + _i_lines,
+                unsafe_allow_html=True,
+            )
+        # 个体估计的收缩：单条证据不足以判断个人，先向班级基线收缩再下结论
+        _per_student = {}
+        for _psid, _psub in group.groupby("学号"):
+            _pev = _plkt_events(_psub)
+            _meas_nodes = {e[0] for e in _pev}
+            _post_i = plkt_posterior(_pev, dag)
+            # 只保留该生真正作答过的节点：未测节点取的是先验值，混进均值会把所有人拉成 50%
+            _per_student[str(_psid).strip()] = {
+                _nd: _p for _nd, _p in _post_i.items() if _nd in _meas_nodes
+            }
+        _sh_rows = shrink_student_estimates(_per_student)
+        if _sh_rows:
+            _name_map = {}
+            if "姓名" in group.columns:
+                for _nr, _nrow in group[["学号", "姓名"]].drop_duplicates().iterrows():
+                    _name_map[str(_nrow["学号"]).strip()] = str(_nrow["姓名"]).strip()
+            _raw_vals = [_r[2] for _r in _sh_rows]
+            _adj_vals = [_r[3] for _r in _sh_rows]
+            _m_raw = sum(_raw_vals) / len(_raw_vals)
+            _m_adj = sum(_adj_vals) / len(_adj_vals)
+            _sd_raw = (sum((v - _m_raw) ** 2 for v in _raw_vals) / len(_raw_vals)) ** 0.5
+            _sd_adj = (sum((v - _m_adj) ** 2 for v in _adj_vals) / len(_adj_vals)) ** 0.5
+            _sh_lines = "".join(
+                f'<div class="advice-meta">· '
+                f'{html.escape(_sid if lang() == "en" else _name_map.get(_sid, _sid))}'
+                f'　n={_n}　λ={_lam:.2f}'
+                f'　{tr("原始", "raw")} {_raw * 100:.0f}% → '
+                f'{tr("收缩后", "shrunk")} {_adj * 100:.0f}%</div>'
+                for _sid, _n, _raw, _adj, _lam in _sh_rows[:8]
+            )
+            st.markdown(
+                '<div class="lab-block-title">'
+                + tr("个体估计的收缩（经验贝叶斯）", "Individual shrinkage (empirical Bayes)")
+                + "</div>"
+                '<div class="advice-meta">'
+                + tr(
+                    f"λ = n/(n+{SHRINK_K:.0f})，n 为该生已作答的知识点数。只有 1 条证据时"
+                    f" λ≈{1.0 / (1.0 + SHRINK_K):.2f}，掌握度约八成来自班级基线、两成来自个人表现，"
+                    "因此单次答错不足以判定某个学生薄弱。"
+                    f"收缩后个体间离散度由 {_sd_raw * 100:.1f} 降到 {_sd_adj * 100:.1f}（百分点），"
+                    "被压掉的部分主要是测量噪声，不是真实差异。",
+                    f"λ = n/(n+{SHRINK_K:.0f}) where n is the number of knowledge points that student has "
+                    f"course. With a single piece of evidence λ≈{1.0 / (1.0 + SHRINK_K):.2f}, so about "
+                    "80% of the estimate comes from the class baseline and only 20% from the student, "
+                    "which is why one wrong answer cannot mark a learner as weak. "
+                    f"Between-student spread falls from {_sd_raw * 100:.1f} to {_sd_adj * 100:.1f} "
+                    "percentage points; what disappears is mostly measurement noise.",
+                )
+                + "</div>"
+                + _sh_lines,
                 unsafe_allow_html=True,
             )
         info_all = sum(PLKT_CHANNEL_INFO.get(ch, 0.20) for _n, _o, ch in events)
