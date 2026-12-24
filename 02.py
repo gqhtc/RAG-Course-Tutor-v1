@@ -8500,6 +8500,8 @@ ITEM_DISC_MIN_N = 12
 ITEM_DISC_CUT = 0.10
 ITEM_DISC_GOOD = 0.30
 ITEM_DISC_GROUP = 0.27
+# 通过率落在 [0, 5%] 或 [95%, 100%] 视为极端难度：区分度不可靠，不据此降权
+ITEM_DISC_EXTREME = 0.05
 AUTO_ITEM_WEIGHT = {}
 
 
@@ -8525,6 +8527,12 @@ def item_discrimination(frame) -> list:
         if n < ITEM_DISC_MIN_N or d["s"].nunique() < 2:
             out.append((node, n, None, "样本不足"))
             continue
+        # 天花板/地板效应：全班几乎全对或全错时 D 必然被压扁，这不是题目质量问题。
+        # 若不设这道闸门，一道「人人都会」的题会被判成「无效题」并白白砍掉一半证据。
+        p_ok = float(g["_ok"].mean())
+        if p_ok <= ITEM_DISC_EXTREME or p_ok >= 1.0 - ITEM_DISC_EXTREME:
+            out.append((node, n, None, "极端难度"))
+            continue
         k = max(1, int(round(n * ITEM_DISC_GROUP)))
         d = d.sort_values("s")
         D = float(d["_ok"].iloc[-k:].mean() - d["_ok"].iloc[:k].mean())
@@ -8548,6 +8556,8 @@ def refresh_auto_weights(frame) -> list:
 # 信息量 I(θ) = a²·p(1-p)，p = 1/(1+e^(-a(θ-b)))，在 θ≈b 附近最大，即「这道题最能分辨这个学生会与不会」。
 ITEM_DIFF_SMOOTH = 0.5
 ITEM_DIFF_A_MIN, ITEM_DIFF_A_MAX = 1.0, 4.0
+# 已知无效题的斜率：不按正常题参与选题，信息量被压到接近 0
+ITEM_DIFF_A_INVALID = 0.5
 
 
 def item_difficulty(frame) -> dict:
@@ -8561,7 +8571,9 @@ def item_difficulty(frame) -> dict:
     yes = {"对", "1", "True", "正确", "通过"}
     ok = ev["对错"].astype(str).str.strip().isin(yes).astype(float)
     nodes = ev["知识点"].astype(str).str.strip()
-    dmap = {r[0]: r[2] for r in item_discrimination(frame)}
+    disc = item_discrimination(frame)
+    dmap = {r[0]: r[2] for r in disc}
+    vmap = {r[0]: r[3] for r in disc}
     out = {}
     for node, vals in ok.groupby(nodes):
         if not node:
@@ -8569,8 +8581,15 @@ def item_difficulty(frame) -> dict:
         n = int(len(vals))
         p = float((vals.sum() + ITEM_DIFF_SMOOTH) / (n + 1.0))
         b = -math.log(p / (1.0 - p))
-        dv = dmap.get(node)
-        a = ITEM_DIFF_A_MIN if dv is None else max(ITEM_DIFF_A_MIN, min(ITEM_DIFF_A_MAX, dv * 10.0))
+        dv, vd = dmap.get(node), vmap.get(node)
+        if dv is None:
+            # 样本不足或极端难度：区分度未知，用中性值，不惩罚也不放大
+            a = ITEM_DIFF_A_MIN
+        elif vd == "无效":
+            # 已知无效题（D<0.10 且难度不极端）：不按正常题参与选题，压低 a 使其信息量趋近 0
+            a = ITEM_DIFF_A_INVALID
+        else:
+            a = max(ITEM_DIFF_A_MIN, min(ITEM_DIFF_A_MAX, dv * 10.0))
         out[str(node)] = {"n": n, "p": p, "b": b, "a": a}
     return out
 
@@ -9303,7 +9322,13 @@ def render_plkt_panel(frame) -> None:
         )
         # 题目质量：区分度自动判定，无效题已在上一步按 ×0.5 计入证据权重
         if disc_rows:
-            _verdict_en = {"有效": "valid", "临界": "marginal", "无效": "unusable", "样本不足": "too few"}
+            _verdict_en = {
+                "有效": "valid",
+                "临界": "marginal",
+                "无效": "unusable",
+                "样本不足": "too few",
+                "极端难度": "extreme difficulty",
+            }
             q_lines = "".join(
                 f'<div class="advice-meta">· {html.escape(plkt_node_label(node))}'
                 f'　n={n}'
@@ -9312,6 +9337,17 @@ def render_plkt_panel(frame) -> None:
                 for node, n, D, vd in disc_rows[:8]
             )
             _n_bad = sum(1 for _x in disc_rows if _x[3] == "无效")
+            _n_ext = sum(1 for _x in disc_rows if _x[3] == "极端难度")
+            _ext_note = (
+                tr(
+                    f"另有 {_n_ext} 个知识点通过率处于极端区（≤5% 或 ≥95%），"
+                    "属天花板/地板效应，D 不可靠，因此不降权。",
+                    f"{_n_ext} more node(s) sit at an extreme pass rate (<=5% or >=95%); "
+                    "that is a ceiling/floor effect, so D is unreliable and no down-weighting applies.",
+                )
+                if _n_ext
+                else ""
+            )
             st.markdown(
                 '<div class="lab-block-title">'
                 + tr("题目质量（区分度）", "Item quality (discrimination)")
@@ -9328,6 +9364,7 @@ def render_plkt_panel(frame) -> None:
                     "8 students all pass by luck and a simple item gets punished. "
                     f"{_n_bad} node(s) marked unusable; their evidence counts at ×0.5.",
                 )
+                + _ext_note
                 + "</div>"
                 + q_lines,
                 unsafe_allow_html=True,
