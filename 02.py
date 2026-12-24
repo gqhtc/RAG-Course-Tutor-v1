@@ -9234,6 +9234,24 @@ def render_plkt_panel(frame) -> None:
                 + q_lines,
                 unsafe_allow_html=True,
             )
+            _disc_csv = [tr("知识点,样本数,区分度D,判定,证据权重", "Node,N,D,Verdict,Weight")]
+            for _dn, _dn_n, _dn_D, _dn_v in disc_rows:
+                _disc_csv.append(
+                    ",".join([
+                        plkt_node_label(_dn),
+                        str(_dn_n),
+                        "" if _dn_D is None else "{:.3f}".format(_dn_D),
+                        tr(_dn_v, _verdict_en.get(_dn_v, _dn_v)),
+                        "0.5" if _dn_v == "无效" else "1.0",
+                    ])
+                )
+            st.download_button(
+                tr("导出区分度明细（CSV）", "Export discrimination (CSV)"),
+                data="\n".join(_disc_csv).encode("utf-8-sig"),
+                file_name="item_discrimination.csv",
+                mime="text/csv",
+                key="dl_disc_rows",
+            )
         measured = {e[0] for e in events}
         info_all = sum(PLKT_CHANNEL_INFO.get(ch, 0.20) for _n, _o, ch in events)
         per_node = len(measured) or 1
@@ -16046,14 +16064,19 @@ with st.container(key="nav_switch", horizontal=True):
         st.session_state.lang = "en" if lang() == "zh" else "zh"
         st.rerun()
 
-if not API_KEY and not st.session_state.get("api_hint_off"):
+if not API_KEY and not st.session_state.get("api_hint_off") and st.session_state.get("view") == "teacher":
     _hint_left, _hint_right = st.columns([9, 1.5], vertical_alignment="center")
     with _hint_left:
         notice(
             tr(
-                "未检测到 API Key，请设置环境变量 ZHIPU_API_KEY 或写入 .streamlit/secrets.toml。",
-                "No API Key detected — set the ZHIPU_API_KEY environment variable or add it to "
-                ".streamlit/secrets.toml.",
+                "当前为本地规则模式：判分、掌握度、区分度、学情诊断与周报都由本地算法完成，不受影响；"
+                "只有「智能备课 / AI 出题 / AI 批改 / 参数解释」这类文案生成需要大模型。"
+                "如需启用，可在 .streamlit/secrets.toml 写入 ZHIPU_API_KEY，或设置同名环境变量。",
+                "Running in local-rule mode: grading, mastery, item discrimination, diagnosis and "
+                "reports are all computed locally and are unaffected. Only text generation "
+                "(lesson drafting, question generation, AI grading, parameter explanations) needs "
+                "an LLM. To enable it, add ZHIPU_API_KEY to .streamlit/secrets.toml or set it as an "
+                "environment variable.",
             ),
             "warn",
         )
