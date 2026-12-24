@@ -8540,6 +8540,58 @@ def refresh_auto_weights(frame) -> list:
         if D is not None and verdict == "无效":
             AUTO_ITEM_WEIGHT[node] = 0.5
     return rows
+
+
+# 自适应出题（IRT 简化版）：把「区分度」升级为「难度 + 区分度」联合标定，再按 Fisher 信息量挑下一题。
+# 难度 b = -ln(p/(1-p))，p 为首次提交通过率并做平滑，避免全对/全错时发散；
+# 区分度 a 由 CTT 的 D 线性映射（D=0.30 → a=3.0，样本不足时退化为 1.0）；
+# 信息量 I(θ) = a²·p(1-p)，p = 1/(1+e^(-a(θ-b)))，在 θ≈b 附近最大，即「这道题最能分辨这个学生会与不会」。
+ITEM_DIFF_SMOOTH = 0.5
+ITEM_DIFF_A_MIN, ITEM_DIFF_A_MAX = 1.0, 4.0
+
+
+def item_difficulty(frame) -> dict:
+    """按知识点估计难度与区分度参数，返回 {节点: {"n","p","b","a"}}。
+
+    与 item_discrimination 共用同一份「首次提交」口径，保证两处指标能互相对照。
+    """
+    if frame is None or len(frame) == 0 or "学号" not in frame.columns:
+        return {}
+    ev = _first_attempt_only(frame) if "尝试序号" in frame.columns else frame
+    yes = {"对", "1", "True", "正确", "通过"}
+    ok = ev["对错"].astype(str).str.strip().isin(yes).astype(float)
+    nodes = ev["知识点"].astype(str).str.strip()
+    dmap = {r[0]: r[2] for r in item_discrimination(frame)}
+    out = {}
+    for node, vals in ok.groupby(nodes):
+        if not node:
+            continue
+        n = int(len(vals))
+        p = float((vals.sum() + ITEM_DIFF_SMOOTH) / (n + 1.0))
+        b = -math.log(p / (1.0 - p))
+        dv = dmap.get(node)
+        a = ITEM_DIFF_A_MIN if dv is None else max(ITEM_DIFF_A_MIN, min(ITEM_DIFF_A_MAX, dv * 10.0))
+        out[str(node)] = {"n": n, "p": p, "b": b, "a": a}
+    return out
+
+
+def item_information(theta: float, b: float, a: float) -> float:
+    """Fisher 信息量 I(θ)=a²p(1-p)：判断「考哪个知识点最能收窄掌握度估计」。"""
+    p = 1.0 / (1.0 + math.exp(-a * (float(theta) - float(b))))
+    return (a ** 2) * p * (1.0 - p)
+
+
+def rank_next_items(post: dict, params: dict, topk: int = 3) -> list:
+    """按信息量给知识点排序，供「下一步重点考什么」使用，返回 [(节点, θ, 参数, 信息量)]。"""
+    rows = []
+    for node, pm in (params or {}).items():
+        theta = float(post.get(node, PLKT_PRIOR))
+        info = item_information(theta, pm["b"], pm["a"])
+        rows.append((node, theta, pm, info))
+    rows.sort(key=lambda r: -r[3])
+    return rows[:topk]
+
+
 # slip 为「会却答错」，guess 为「不会却蒙对」；先当常量用，不当已标定结果
 PLKT_SLIP, PLKT_GUESS, PLKT_PRIOR = 0.10, 0.20, 0.45
 PLKT_L0 = math.log(PLKT_PRIOR / (1.0 - PLKT_PRIOR))
@@ -9299,6 +9351,36 @@ def render_plkt_panel(frame) -> None:
                 key="dl_disc_rows",
             )
         measured = {e[0] for e in events}
+        # 自适应出题：把「难度 + 区分度」标定结果按 Fisher 信息量排序，指出下一步最该考哪个知识点
+        _iparams = item_difficulty(group)
+        _irank = rank_next_items(post, _iparams, topk=3)
+        if _irank:
+            _i_lines = "".join(
+                f'<div class="advice-meta">· {html.escape(plkt_node_label(_nd))}'
+                f'　θ={_th:.2f}　b={_pp["b"]:+.2f}　a={_pp["a"]:.1f}'
+                f'　I={_inf:.3f}</div>'
+                for _nd, _th, _pp, _inf in _irank
+            )
+            st.markdown(
+                '<div class="lab-block-title">'
+                + tr("自适应出题建议（按信息量排序）", "Adaptive item suggestion (by information)")
+                + "</div>"
+                '<div class="advice-meta">'
+                + tr(
+                    "信息量 I(θ)=a²p(1−p)，p=1/(1+e^(−a(θ−b)))。θ 为当前掌握度，b 为难度"
+                    "（−ln(p/(1−p))，p 取首次提交通过率并做平滑），a 由区分度线性映射。"
+                    "I 越大表示「这一题最能分辨这个学生会与不会」，优先出这类题可在最少题量下"
+                    "收窄掌握度估计；θ 明显高于 b 的题信息量低，属于重复测已经会的内容。",
+                    "Information I(θ)=a²p(1−p) with p=1/(1+e^(−a(θ−b))). θ is current mastery, "
+                    "b is difficulty (−ln(p/(1−p)) from the first-attempt pass rate, smoothed), "
+                    "and a is mapped from discrimination. A larger I means the item separates this "
+                    "learner best, so it narrows the mastery estimate fastest; items far below θ "
+                    "add little and mostly re-test what is already known.",
+                )
+                + "</div>"
+                + _i_lines,
+                unsafe_allow_html=True,
+            )
         info_all = sum(PLKT_CHANNEL_INFO.get(ch, 0.20) for _n, _o, ch in events)
         per_node = len(measured) or 1
         half_node = plkt_half_width(info_all / per_node)
