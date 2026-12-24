@@ -5320,16 +5320,7 @@ def render_ai_channel_card() -> None:
     探测失败时明确说明已退回本地规则，而不是让功能静默失效。
     """
     if not API_KEY:
-        notice(
-            tr(
-                "AI 通道未配置：当前为本地规则模式，判分、掌握度、区分度、诊断与周报均不受影响。"
-                "如需启用生成类功能，在 .streamlit/secrets.toml 写入 ZHIPU_API_KEY 后重启应用。",
-                "AI channel not configured: the app runs in local-rule mode; grading, mastery, "
-                "discrimination, diagnosis and reports are unaffected. To enable text generation, "
-                "add ZHIPU_API_KEY to .streamlit/secrets.toml and restart.",
-            ),
-            "warn",
-        )
+        # 未配置密钥时整块不渲染：智能备课等入口自身已有本地兜底说明，这里不再重复打扰
         return
 
     _c1, _c2, _c3 = st.columns([2.4, 1.3, 1.3], vertical_alignment="center")
@@ -16119,26 +16110,8 @@ with st.container(key="nav_switch", horizontal=True):
         st.session_state.lang = "en" if lang() == "zh" else "zh"
         st.rerun()
 
-if not API_KEY and not st.session_state.get("api_hint_off") and st.session_state.get("view") == "teacher":
-    _hint_left, _hint_right = st.columns([9, 1.5], vertical_alignment="center")
-    with _hint_left:
-        notice(
-            tr(
-                "当前为本地规则模式：判分、掌握度、区分度、学情诊断与周报都由本地算法完成，不受影响；"
-                "只有「智能备课 / AI 出题 / AI 批改 / 参数解释」这类文案生成需要大模型。"
-                "如需启用，可在 .streamlit/secrets.toml 写入 ZHIPU_API_KEY，或设置同名环境变量。",
-                "Running in local-rule mode: grading, mastery, item discrimination, diagnosis and "
-                "reports are all computed locally and are unaffected. Only text generation "
-                "(lesson drafting, question generation, AI grading, parameter explanations) needs "
-                "an LLM. To enable it, add ZHIPU_API_KEY to .streamlit/secrets.toml or set it as an "
-                "environment variable.",
-            ),
-            "warn",
-        )
-    with _hint_right:
-        if st.button(tr("知道了", "Got it"), key="api_hint_off_btn"):
-            st.session_state["api_hint_off"] = True
-            st.rerun()
+# 未配置密钥时不显示任何全局提示：教师端的「AI 通道」区块在未配置时整块隐藏，
+# 各生成类功能点自身已有本地兜底说明，无需在页面顶部重复提示，避免出现「缺配置」的负面观感。
 
 # ================= 6.4 数据结构实验台：排序与查找过程可视化 =================
 DS_ALGOS = [
@@ -28058,17 +28031,18 @@ else:
 
     st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
-    # ---------- AI 通道状态与自检 ----------
-    section_head(
-        "00",
-        tr("AI 通道", "AI channel"),
-        tr(
-            "判分、掌握度、区分度与诊断始终由本地算法完成；这里只检查生成类功能所用的大模型是否连通。",
-            "Grading, mastery, discrimination and diagnosis are computed locally; this block only "
-            "checks whether the LLM used for text generation is reachable.",
-        ),
-    )
-    render_ai_channel_card()
+    # ---------- AI 通道状态与自检（未配置密钥时整块隐藏） ----------
+    if API_KEY:
+        section_head(
+            "00",
+            tr("AI 通道", "AI channel"),
+            tr(
+                "判分、掌握度、区分度与诊断始终由本地算法完成；这里只检查生成类功能所用的大模型是否连通。",
+                "Grading, mastery, discrimination and diagnosis are computed locally; this block only "
+                "checks whether the LLM used for text generation is reachable.",
+            ),
+        )
+        render_ai_channel_card()
 
     # ---------- 智能备课 ----------
     section_head("01", "智能备课", "基于本地知识库片段，生成教学目标、重难点、导入案例与课堂互动问题。")
