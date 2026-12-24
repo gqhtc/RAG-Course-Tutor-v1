@@ -8611,13 +8611,14 @@ def rank_next_items(post: dict, params: dict, topk: int = 3) -> list:
     return rows[:topk]
 
 
-# 经验贝叶斯收缩：学生只做过 1 条证据时，个体估计的信噪比极低，直接下结论会误伤。
-# λ = n/(n+k)，n 为该生证据条数；k=4 表示「攒够 4 条证据，个人信号才与班级基线各占一半」。
+# 经验贝叶斯收缩：学生只作答过 1 个知识点时，个体估计的信噪比极低，直接下结论会误伤。
+# λ = n/(n+k)，n 为该生已作答的知识点数——不用证据条数，因为同一知识点反复作答不算独立样本。
+# k=4 表示「攒够 4 个知识点，个人信号才与班级基线各占一半」；k 是经验设定值，不是数据标定结果。
 SHRINK_K = 4.0
 
 
 def shrink_student_estimates(post_by_student: dict, k: float = SHRINK_K) -> list:
-    """把每个学生的掌握度向班级基线收缩，返回 [(学号, 证据数, 原始均值, 收缩后均值, λ)]。
+    """把每个学生的掌握度向班级基线收缩，返回 [(学号, 已作答知识点数, 原始均值, 收缩后均值, λ)]。
 
     结果按「被修正的幅度」降序，方便教师先看最需要复核的学生。
     """
@@ -8628,11 +8629,12 @@ def shrink_student_estimates(post_by_student: dict, k: float = SHRINK_K) -> list
         nodes |= set(pm)
     if not nodes:
         return []
-    cnt = len(post_by_student)
-    base = {
-        nd: sum(pm.get(nd, PLKT_PRIOR) for pm in post_by_student.values()) / cnt
-        for nd in nodes
-    }
+    # 基线只在「作答了该节点」的学生上取均值：把未答者按先验 0.45 计入会把基线拉向先验
+    base = {}
+    for nd in nodes:
+        vals = [pm[nd] for pm in post_by_student.values() if nd in pm]
+        if vals:
+            base[nd] = sum(vals) / len(vals)
     out = []
     for sid, pm in post_by_student.items():
         n = len(pm)
@@ -8642,7 +8644,8 @@ def shrink_student_estimates(post_by_student: dict, k: float = SHRINK_K) -> list
         baseline = sum(base.get(nd, PLKT_PRIOR) for nd in pm) / n
         lam = n / (n + k)
         out.append((sid, n, raw, lam * raw + (1.0 - lam) * baseline, lam))
-    out.sort(key=lambda r: -abs(r[2] - r[3]))
+    # 证据不足的排前面：它们最需要教师补测，若按修正幅度排序会永远沉到列表末尾
+    out.sort(key=lambda r: (r[1] >= 2, -abs(r[2] - r[3])))
     return out
 
 
@@ -9469,18 +9472,42 @@ def render_plkt_panel(frame) -> None:
             if "姓名" in group.columns:
                 for _nr, _nrow in group[["学号", "姓名"]].drop_duplicates().iterrows():
                     _name_map[str(_nrow["学号"]).strip()] = str(_nrow["姓名"]).strip()
-            _raw_vals = [_r[2] for _r in _sh_rows]
-            _adj_vals = [_r[3] for _r in _sh_rows]
-            _m_raw = sum(_raw_vals) / len(_raw_vals)
-            _m_adj = sum(_adj_vals) / len(_adj_vals)
-            _sd_raw = (sum((v - _m_raw) ** 2 for v in _raw_vals) / len(_raw_vals)) ** 0.5
-            _sd_adj = (sum((v - _m_adj) ** 2 for v in _adj_vals) / len(_adj_vals)) ** 0.5
+            _stat_rows = [_r for _r in _sh_rows if _r[1] >= 2]
+            _raw_vals = [_r[2] for _r in _stat_rows]
+            _adj_vals = [_r[3] for _r in _stat_rows]
+            _sd_raw = _sd_adj = 0.0
+            if len(_raw_vals) >= 2:
+                _m_raw = sum(_raw_vals) / len(_raw_vals)
+                _m_adj = sum(_adj_vals) / len(_adj_vals)
+                _sd_raw = (sum((v - _m_raw) ** 2 for v in _raw_vals) / len(_raw_vals)) ** 0.5
+                _sd_adj = (sum((v - _m_adj) ** 2 for v in _adj_vals) / len(_adj_vals)) ** 0.5
+                _spread_cn = (
+                    f"按公式，收缩后个体间离散度由 {_sd_raw * 100:.1f} 缩小为 "
+                    f"{_sd_adj * 100:.1f}（百分点，比例等于 λ，这是算术结果）。"
+                )
+                _spread_en = (
+                    f"By construction the spread shrinks from {_sd_raw * 100:.1f} to "
+                    f"{_sd_adj * 100:.1f} percentage points (ratio equals λ, an arithmetic result). "
+                )
+            else:
+                _spread_cn = "有效样本不足 2 人，暂不给出离散度。"
+                _spread_en = "Fewer than 2 students with enough evidence, so spread is not reported. "
             _sh_lines = "".join(
                 f'<div class="advice-meta">· '
                 f'{html.escape(_sid if lang() == "en" else _name_map.get(_sid, _sid))}'
                 f'　n={_n}　λ={_lam:.2f}'
-                f'　{tr("原始", "raw")} {_raw * 100:.0f}% → '
-                f'{tr("收缩后", "shrunk")} {_adj * 100:.0f}%</div>'
+                + (
+                    tr(
+                        f"　证据不足，暂不判定（建议再作答 {2 - _n} 个知识点）",
+                        f"　too little evidence, not judged yet ({2 - _n} more knowledge point(s) suggested)",
+                    )
+                    if _n < 2
+                    else tr(
+                        f"　原始 {_raw * 100:.0f}% → 收缩后 {_adj * 100:.0f}%",
+                        f"　raw {_raw * 100:.0f}% → shrunk {_adj * 100:.0f}%",
+                    )
+                )
+                + "</div>"
                 for _sid, _n, _raw, _adj, _lam in _sh_rows[:8]
             )
             st.markdown(
@@ -9489,17 +9516,23 @@ def render_plkt_panel(frame) -> None:
                 + "</div>"
                 '<div class="advice-meta">'
                 + tr(
-                    f"λ = n/(n+{SHRINK_K:.0f})，n 为该生已作答的知识点数。只有 1 条证据时"
+                    f"λ = n/(n+{SHRINK_K:.0f})，n 为该生已作答的知识点数。只有 1 个知识点时"
                     f" λ≈{1.0 / (1.0 + SHRINK_K):.2f}，掌握度约八成来自班级基线、两成来自个人表现，"
-                    "因此单次答错不足以判定某个学生薄弱。"
-                    f"收缩后个体间离散度由 {_sd_raw * 100:.1f} 降到 {_sd_adj * 100:.1f}（百分点），"
-                    "被压掉的部分主要是测量噪声，不是真实差异。",
-                    f"λ = n/(n+{SHRINK_K:.0f}) where n is the number of knowledge points that student has "
-                    f"course. With a single piece of evidence λ≈{1.0 / (1.0 + SHRINK_K):.2f}, so about "
-                    "80% of the estimate comes from the class baseline and only 20% from the student, "
-                    "which is why one wrong answer cannot mark a learner as weak. "
-                    f"Between-student spread falls from {_sd_raw * 100:.1f} to {_sd_adj * 100:.1f} "
-                    "percentage points; what disappears is mostly measurement noise.",
+                    "分辨力很低，所以本表对 n<2 只标「证据不足」、不给百分比。"
+                    + _spread_cn
+                    + "缩小掉的是噪声还是真实差异，需用留一交叉验证或与后续考试成绩的相关性来检验；"
+                    "本系统尚未内置该检验，因此不宣称收缩提高了准确度。k 为经验设定值，非数据标定结果。",
+                    f"λ = n/(n+{SHRINK_K:.0f}) where n is the number of knowledge points the "
+                    f"student has answered in this course. With a single knowledge point "
+                    f"λ≈{1.0 / (1.0 + SHRINK_K):.2f}, so about 80% of the estimate comes from the "
+                    "class baseline and only 20% from the student, which leaves very little "
+                    "resolution; therefore n<2 is shown as 'too little evidence' without a "
+                    "percentage. "
+                    + _spread_en
+                    + "Whether what disappears is noise or real difference has to be tested with "
+                    "leave-one-out validation or correlation with later exam scores; that test is "
+                    "not built in, so no accuracy gain is claimed. k is a heuristic setting, not a "
+                    "calibrated value.",
                 )
                 + "</div>"
                 + _sh_lines,
