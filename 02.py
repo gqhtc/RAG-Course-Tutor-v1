@@ -5313,6 +5313,61 @@ def api_chat(prompt: str, temperature: float = 0.4, timeout: int = 45, model: st
         return None
 
 
+def render_ai_channel_card() -> None:
+    """AI 通道状态：教师上台前先自检，避免演示中途才发现模型不可用。
+
+    只做一次极短的连通性探测，不写学习日志、不影响任何判分结果；
+    探测失败时明确说明已退回本地规则，而不是让功能静默失效。
+    """
+    if not API_KEY:
+        notice(
+            tr(
+                "AI 通道未配置：当前为本地规则模式，判分、掌握度、区分度、诊断与周报均不受影响。"
+                "如需启用生成类功能，在 .streamlit/secrets.toml 写入 ZHIPU_API_KEY 后重启应用。",
+                "AI channel not configured: the app runs in local-rule mode; grading, mastery, "
+                "discrimination, diagnosis and reports are unaffected. To enable text generation, "
+                "add ZHIPU_API_KEY to .streamlit/secrets.toml and restart.",
+            ),
+            "warn",
+        )
+        return
+
+    _c1, _c2, _c3 = st.columns([2.4, 1.3, 1.3], vertical_alignment="center")
+    with _c1:
+        st.markdown(
+            tr(
+                f"**AI 通道**　已配置　强任务 `{MODEL_STRONG}`　轻任务 `{MODEL_FAST}`",
+                f"**AI channel**　configured　strong `{MODEL_STRONG}`　fast `{MODEL_FAST}`",
+            )
+        )
+    with _c2:
+        if st.button(tr("测试连通性", "Test connection"), key="ai_ping_btn"):
+            _t0 = time.time()
+            with st.spinner(tr("正在请求模型...", "Pinging the model...")):
+                _reply = api_chat("只回复两个字：正常", temperature=0.0, timeout=20, model=MODEL_FAST)
+            st.session_state["ai_ping"] = (bool(_reply), round(time.time() - _t0, 1), (_reply or "")[:24])
+    with _c3:
+        _res = st.session_state.get("ai_ping")
+        if not _res:
+            st.markdown(tr("尚未测试", "not tested"))
+        elif _res[0]:
+            st.markdown(tr(f"● 通　{_res[1]}s", f"● up　{_res[1]}s"))
+        else:
+            st.markdown(tr(f"● 不通　{_res[1]}s", f"● down　{_res[1]}s"))
+    _res = st.session_state.get("ai_ping")
+    if _res and not _res[0]:
+        notice(
+            tr(
+                "连通性测试失败：已自动退回本地规则模式，判分与诊断仍可正常使用、结论不受影响。"
+                "常见原因是密钥失效、额度用尽或网络受限；可先用本地规则模式完成演示。",
+                "Connectivity test failed: the app fell back to local-rule mode; grading and "
+                "diagnosis still work and their results are unaffected. Common causes are an "
+                "invalid key, exhausted quota, or restricted network.",
+            ),
+            "warn",
+        )
+
+
 # 知识点关键词规则：先匹配到的优先
 TOPIC_RULES = [
     ("边缘提取", ["canny", "边缘", "梯度", "sobel", "非极大", "双阈值", "轮廓"]),
@@ -28002,6 +28057,18 @@ else:
                         st.rerun()
 
     st.markdown('<hr class="hairline">', unsafe_allow_html=True)
+
+    # ---------- AI 通道状态与自检 ----------
+    section_head(
+        "00",
+        tr("AI 通道", "AI channel"),
+        tr(
+            "判分、掌握度、区分度与诊断始终由本地算法完成；这里只检查生成类功能所用的大模型是否连通。",
+            "Grading, mastery, discrimination and diagnosis are computed locally; this block only "
+            "checks whether the LLM used for text generation is reachable.",
+        ),
+    )
+    render_ai_channel_card()
 
     # ---------- 智能备课 ----------
     section_head("01", "智能备课", "基于本地知识库片段，生成教学目标、重难点、导入案例与课堂互动问题。")
