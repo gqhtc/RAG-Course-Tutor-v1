@@ -2583,35 +2583,63 @@ pre, code, .stCode, kbd, samp {
 }
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"],
 .stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] {
-    background: transparent !important;
-    color: #454c5a !important;
+    background: rgba(255, 255, 255, .13) !important;
+    border: 1px solid rgba(240, 231, 210, .45) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
 }
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] p,
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] [data-testid="stMarkdownContainer"],
-.stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] p {
-    color: #454c5a !important;
+.stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] p,
+.stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"] [data-testid="stMarkdownContainer"] {
+    color: #ffffff !important;
+    font-weight: 600 !important;
 }
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"]:hover,
 .stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"]:hover {
-    background: rgba(18, 24, 38, .06) !important;
-    color: #12151c !important;
+    background: rgba(201, 163, 91, .32) !important;
+    border-color: rgba(224, 190, 120, .95) !important;
+    color: #fff8e6 !important;
 }
-.stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"]:hover p {
-    color: #12151c !important;
+.stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-secondary"]:hover p,
+.stApp .st-key-nav_switch button[data-testid^="stBaseButton-secondary"]:hover p {
+    color: #fff8e6 !important;
 }
+/* 学生端二级导航：胶囊是深靛底，未选中项同样需要亮字与可见细边 */
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"],
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"] p,
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"] [data-testid="stMarkdownContainer"] {
+    color: #f7efdd !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+}
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"] {
+    background: rgba(255, 255, 255, .08) !important;
+    border: 1px solid rgba(201, 163, 91, .38) !important;
+}
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"]:hover {
+    background: rgba(201, 163, 91, .28) !important;
+    border-color: rgba(224, 190, 120, .92) !important;
+}
+.stApp .st-key-subnav button[data-testid^="stBaseButton-secondary"]:hover p {
+    color: #fff8e6 !important;
+}
+
 /* 选中项：深墨实心药丸 + 白字，在浅色顶栏上对比最清楚 */
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-primary"],
 .stApp .st-key-nav_switch button[data-testid^="stBaseButton-primary"] {
-    background: #151821 !important;
-    border: 1px solid #151821 !important;
-    color: #ffffff !important;
-    font-weight: 600 !important;
+    background: linear-gradient(180deg, #b83e35 0%, #922d26 100%) !important;
+    border: 1px solid #e0be78 !important;
+    color: #fbf5e8 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 12px -2px rgba(176, 58, 50, .65), inset 0 1px 0 rgba(255, 240, 210, .25) !important;
 }
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-primary"] p,
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"],
 .stApp .st-key-nav_switch button[data-testid^="stBaseButton-primary"] p {
-    color: #ffffff !important;
-    font-weight: 600 !important;
+    color: #fbf5e8 !important;
+    font-weight: 700 !important;
 }
 .stApp [data-testid="stMain"] .st-key-nav_switch button[data-testid^="stBaseButton-primary"]:hover,
 .stApp .st-key-nav_switch button[data-testid^="stBaseButton-primary"]:hover {
