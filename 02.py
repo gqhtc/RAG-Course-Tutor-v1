@@ -4958,7 +4958,7 @@ DEFAULT_TEACHER_ID = "1001"
 DEMO_TEACHER_NAME = "演示教师"
 TEACHER_NAMES_FILE = "teacher_names.json"
 
-# 演示账号：与 student_records.csv 里的种子数据对齐，评委一键即可看到完整效果
+# 演示账号：与 student_records.csv 里的种子数据对齐，一键即可看到完整效果
 DEMO_STUDENT_ID = "2023401"
 DEMO_STUDENT_NAME = "陈以宁"
 DEMO_STUDENT_NAME_EN = "Chen Yining"
@@ -17569,7 +17569,7 @@ def show_help_dialog() -> None:
 
 | 我想做什么 | 怎么操作 |
 | --- | --- |
-| 快速看演示 | 首屏直接点「一键体验学生端」或「一键体验教师端」，账号与课程包自动填好 |
+| 快速看演示 | 首屏点「演示账号 · 学生端」或「演示账号 · 教师端」，账号与课程包自动填好 |
 | 学生提问 | 首屏填学号 + 姓名 + 学科 + 授课教师工号（可填多位，如 `1001,2002`）→ 点「开始对话」→ 直接提问，或点下方的示例问题 |
 | 做实验 | 顶部切到「我的实验台」→ 没有图片就点「使用示例图」→ 选算法 → 调参数（或用「推荐实验」一键跳到 Canny 边缘检测） |
 | 看老师布置的题 | 切到「我的任务」→ 展开题目 → 写答案 → 提交（只显示本学科的任务，顶部会提示还有几题待提交） |
@@ -28340,15 +28340,15 @@ if st.session_state.view == "student":
                     st.markdown(
                         '<div class="demo-entry-hint">'
                         + tr(
-                            f"评委演示：点一下直接进入，已内置 {SEED_LOG_LINES - 1} 条学习记录与任务数据",
-                            f"Judge demo: one click to enter with {SEED_LOG_LINES - 1} seeded learning records and tasks",
+                            f"演示账号：点一下直接进入，已内置 {SEED_LOG_LINES - 1} 条学习记录与任务数据",
+                            f"Demo account: one click to enter with {SEED_LOG_LINES - 1} seeded learning records and tasks",
                         )
                         + "</div>",
                         unsafe_allow_html=True,
                     )
                     with st.container(key="demo_entry", horizontal=True):
                         if st.button(
-                            tr("一键体验学生端 · 2023401 陈以宁", "One-click student demo · 2023401"),
+                            tr("演示账号 · 2023401 陈以宁", "Demo account · 2023401"),
                             key="demo_student_login",
                             type="primary",
                             width="stretch",
@@ -30194,15 +30194,15 @@ else:
                     st.markdown(
                         '<div class="demo-entry-hint">'
                         + tr(
-                            f"评委演示：一键进入教师工作台，名下已绑定 {len(DEMO_ROSTER)} 位学生",
-                            f"Judge demo: one click into the workbench, with {len(DEMO_ROSTER)} students already enrolled",
+                            f"演示账号：一键进入教师工作台，名下已绑定 {len(DEMO_ROSTER)} 位学生",
+                            f"Demo account: one click into the workbench, with {len(DEMO_ROSTER)} students already enrolled",
                         )
                         + "</div>",
                         unsafe_allow_html=True,
                     )
                     with st.container(key="demo_entry_teacher", horizontal=True):
                         if st.button(
-                            tr("一键体验教师端 · T0001 李四", "One-click teacher demo · T0001 Li Si"),
+                            tr("演示账号 · T0001 李四", "Demo account · T0001 Li Si"),
                             key="demo_teacher_login",
                             type="primary",
                             width="stretch",
