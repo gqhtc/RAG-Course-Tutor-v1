@@ -9661,28 +9661,32 @@ LAB_PROBE_NODE = {
 #   教学智能体（instruction）：看 Fisher 信息量，回答「考哪个节点最能收窄估计」；
 #   审核智能体（audit）：看区分度与样本量，回答「这条证据能不能用」，可否决；
 #   规划智能体（planning）：看先修图就绪度，回答「先修没打牢，还轮不到它」。
-# 算法命名 CAPA（Confidence-Aware Priority Arbitration，置信度感知优先级仲裁），三个要点：
-#   1) 融合用「可靠度 × 置信度」加权的均值 S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a)。
-#      不用等权投票：审核智能体样本不足时本不该上桌，诊断智能体 1 条证据就敢说话，
-#      等权会让「敢说话但没把握」的压过「有把握但不说话」的。
-#      也不用加权求和：四类收益（缺口、信息量、可用性、就绪度）量纲不同，
-#      求和等于默认一组不可辨识的换算系数；加权均值只要求各自归一到 [0,1]。
-#   2) 分歧闸门：dis = H(p)/log K，p 为各智能体首选节点的票占比，H 为香农熵。
-#      dis > 0.55 时降级为「保守一致模式」，只采纳 ≥2 个智能体共同提名且未被审核否决的节点；
-#      一个都凑不出时退回单点最高分，并显式标注「无共识」，不假装一致。
-#   3) 可靠度在线更新：把该生的作答时间线当监督信号，
-#      r_i ← (1−α)·r_i + α·1[智能体 i 的 top-1 命中下一个实际作答节点]，α=0.2，先验 0.7。
-#      可靠度随证据积累改变仲裁权重，这是本模块与静态打分排序的区别。
-# 失效边界（必须写明）：证据密度 <2 题/节点时，诊断与教学的置信度都被压到 0.5 以下，
-# 此时 CAPA 与「最上游薄弱节点」基线接近，只能当排序参考，不能当诊断结论；
-# 审核智能体在样本 <12 人时不判区分度（见 ITEM_DISC_MIN_N），故其否决只在班级层面生效。
+# 算法命名 CAPA（Confidence-Aware Priority Arbitration，置信度感知优先级仲裁）。
+# v2 按方法学评审改了三处（评审指出 v1 的三处是真实缺陷，不是调参问题）：
+#   1) 融合公式的分母改为「全部投票者的可靠度之和」：
+#        S(a) = Σ_{i∈N(a)} r_i·c_i(a)·u_i(a) ÷ Σ_{i∈投票者} r_i
+#      v1 用「提名 a 的那几家之和」做分母，会把提名广度整个约掉——一个单提名节点只要
+#      自己 u=1 就能拿满分，与四家一致提名同分。改后 S∈[0,1]，单提名上界约 1/3，
+#      广度直接进分子，等于同时保留「有多少家提名」和「提名的质量」两项信息。
+#   2) 审核智能体从投票者改为资格审查：被否决的节点直接出局，不再「u=0 进分母 + 再乘 0.35」。
+#      v1 那个写法的实际压缩因子在 (0,0.35) 之间且随 c_A 浮动——证据越多罚得越狠，
+#      方向是反的；而且压到 0.2 的节点仍可能胜出，名不副实。现在是一次硬约束。
+#   3) 分歧判据补洞：v1 的熵阈值 0.55 恰好卡在「2 票对 2 票」(0.50) 与「2+1+1」(0.75) 之间，
+#      最常见的无多数分歧反而不触发。现改为「票权 = r_i×c_i，领先者票占比 ≤0.5 即无多数」
+#      作为主判据，熵 dis=H/logK 只作辅助与展示。
+# 另有两处配套：可靠度改为「未测=缺失不更新」，并按有效步数向先验收缩；
+# 仲裁同时用三种收益刻度重算，给出「标度稳健/敏感」的结论，承认收益量纲不可通约这一事实。
+# 失效边界（必须写明）：证据密度 2 题/节点时掌握度后验半宽约 ±0.27，30 人时区分度换算出
+# 的 a 标准误约 2.3，仲裁里真正有分辨力的主要是先验排序与先修顺序；本模块因此不宣称
+# 比「最上游薄弱节点」基线更准，只提供可复核、可解释的排序。
 
 MAS_RELIAB_PRIOR = 0.70      # 可靠度先验：没有历史时四个智能体等信
 MAS_RELIAB_ALPHA = 0.20      # EMA 步长，越大越看重最近一步
 MAS_RELIAB_MAX_STEPS = 24    # 可靠度自评最多回放多少步，避免长历史拖慢页面
 MAS_RELIAB_HORIZON = 3      # 监督窗口：top-1 命中「接下来三条作答里的答错节点」即算命中
-MAS_VETO_FACTOR = 0.35       # 审核否决后的分数折减系数
-MAS_DIS_GATE = 0.55          # 分歧闸门，超过即降级为保守一致模式
+MAS_DIS_GATE = 0.55          # 熵闸门：只作辅助判据与展示，主判据是「领先者票占比」
+MAS_NO_MAJORITY = 0.50       # 领先者票占比不超过该值即视为「没有多数」，直接进保守模式
+MAS_RELIAB_SHRINK = 4.0      # 可靠度向先验收缩：有效步数 <4 时基本停在先验
 MAS_TOPK = 3                 # 每个智能体提交的候选数
 MAS_CONSENSUS_MIN = 2        # 保守模式要求的最少共同提名数
 MAS_CONF_SAT = 2.0           # 诊断置信度饱和：c = n/(n+2)
@@ -9719,11 +9723,13 @@ def mas_mode_label(mode: str) -> str:
         "fast": "快速模式",
         "conservative": "保守一致模式",
         "fallback": "保守模式·无共识",
+        "blocked": "无可用候选",
     }
     en = {
         "fast": "Fast mode",
         "conservative": "Conservative consensus",
         "fallback": "Conservative, no consensus",
+        "blocked": "No eligible candidate",
     }
     return tr(zh.get(mode, mode), en.get(mode, mode))
 
@@ -9919,8 +9925,10 @@ def mas_reliability(events: list, dag: dict, alpha: float = MAS_RELIAB_ALPHA,
 
     为什么不拿「下一步做了什么题」当信号：学生做题顺序多按题号推进，与「该补什么」无关，
     用它会系统性惩罚所有智能体。改看接下来三条作答里哪些答错——这正是四个智能体本来要预测的
-    「哪里会出问题」；窗口内没有答错则不做监督，宁可停在先验。这是弱监督，不是真值标注，
-    所以先验 0.7、步长 0.2，且只在 ≥2 条证据时启用。
+    「哪里会出问题」。两条防偏措施：① 窗口内没有答错则整步不更新；② 某家提的节点在窗口里
+    根本没被作答时记缺失（未测 ≠ 答错），避免把「学生没做这题」当成「这家判断错了」。
+    仍有的偏差要写在界面上：答错集中在本轮刚讲过的难点，命中率高不等于诊断准；
+    估计出的可靠度因此还会按有效步数向先验收缩（见 mas_shrink_reliability）。
     返回 (可靠度 dict, 实际回放步数, 每步命中记录)。
     """
     rel = {a: float(prior) for a in MAS_AGENT_ORDER}
@@ -9932,14 +9940,20 @@ def mas_reliability(events: list, dag: dict, alpha: float = MAS_RELIAB_ALPHA,
     for t in range(start, n):
         window = events[t:t + MAS_RELIAB_HORIZON]
         wrong = {str(e[0]) for e in window if not e[1]}
+        tested = {str(e[0]) for e in window}
         if not wrong:
             # 窗口内没有答错，就没有可用的监督信号：不奖励也不惩罚，宁可停在先验
             continue
         props = mas_proposals(events[:t], dag)
         rewards = {}
         for a in MAS_AGENT_ORDER:
-            if props.get(a):
-                rewards[a] = 1.0 if props[a][0]["node"] in wrong else 0.0
+            if not props.get(a):
+                continue
+            nd = str(props[a][0]["node"])
+            if nd not in tested:
+                # 未测 ≠ 答错也 ≠ 答对：这一家本轮没有可判定的结果，记缺失，不更新
+                continue
+            rewards[a] = 1.0 if nd in wrong else 0.0
         if not rewards:
             continue
         rel = mas_ema_update(rel, rewards, alpha)
@@ -9947,81 +9961,183 @@ def mas_reliability(events: list, dag: dict, alpha: float = MAS_RELIAB_ALPHA,
     return rel, len(hits), hits
 
 
-def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_DIS_GATE) -> dict:
-    """CAPA 仲裁核心：可靠度×置信度加权均值 → 否决折减 → 分歧闸门。
+def _mas_util_table(proposals: dict, transform: str = "raw") -> dict:
+    """把各家收益换算到同一刻度，供仲裁与标度稳健性检查共用。
 
-    返回 {rows, pick, disagreement, mode, support_top, top1}：
-      rows   按融合分降序的候选项（含各智能体贡献，便于解释）
-      pick   最终选定节点（可能为空）
-      mode   fast / conservative / fallback
-      top1   每个智能体的首选节点，用于展示分歧来源
+    raw  原值（缺口 / 相对信息量 / 先修缺口比），保留量级；
+    max  按该家本轮最大收益归一，抹掉量级只留家内比例；
+    rank 按该家候选内部序位取分位，只留相对次序。
+    三种刻度给出的结论若一致，说明排序不是标度造出来的。
+    """
+    out = {}
+    for a in MAS_AGENT_ORDER:
+        plist = (proposals or {}).get(a) or []
+        if not plist:
+            continue
+        vals = [max(0.0, min(1.0, float(p["util"]))) for p in plist]
+        if transform == "max":
+            mx = max(vals) if max(vals) > 0 else 1.0
+            conv = [v / mx for v in vals]
+        elif transform == "rank":
+            order = sorted(range(len(vals)), key=lambda k: (vals[k], k))
+            conv = [0.0] * len(vals)
+            for pos, idx in enumerate(order):
+                conv[idx] = (pos + 1) / float(len(vals))
+        else:
+            conv = list(vals)
+        for p, v in zip(plist, conv):
+            out.setdefault(str(p["node"]), {})[a] = v
+    return out
+
+
+def capa_scores(proposals: dict, reliability: dict = None, transform: str = "raw") -> tuple:
+    """CAPA 打分：S(a) = Σ_{i∈N(a)} r_i·c_i(a)·u_i(a) ÷ Σ_{i∈投票者} r_i。
+
+    分母是「全部投票者的可靠度之和」，不是「提名 a 的那几家之和」：后者会把提名广度约掉，
+    使单提名节点与四家一致提名同分。审核智能体不进分子分母，它只做资格审查。
+    返回 (分数 dict, 投票者 list)。
     """
     rel = dict(reliability or mas_prior_reliability())
-    live = [a for a in MAS_AGENT_ORDER if (proposals or {}).get(a)]
+    voters = [a for a in MAS_AGENT_ORDER if a != "audit" and (proposals or {}).get(a)]
+    den = sum(max(0.05, float(rel.get(a, MAS_RELIAB_PRIOR))) for a in voters)
+    utils = _mas_util_table(proposals, transform)
     acc = {}
-    for a in live:
-        ra = max(0.05, min(1.0, float(rel.get(a, MAS_RELIAB_PRIOR))))
+    for a in voters:
+        ra = max(0.05, float(rel.get(a, MAS_RELIAB_PRIOR)))
         for p in proposals[a]:
             nd = str(p["node"])
             c = max(0.0, min(1.0, float(p["conf"])))
-            u = max(0.0, min(1.0, float(p["util"])))
-            w = ra * c
-            e = acc.setdefault(nd, {"num": 0.0, "den": 0.0, "by": {}, "veto": False})
-            e["num"] += w * u
-            e["den"] += w
-            e["by"][a] = {"conf": c, "util": u, "why_zh": p.get("why_zh", ""), "why_en": p.get("why_en", "")}
-            if p.get("veto") and a == "audit":
-                e["veto"] = True
+            u = float(utils.get(nd, {}).get(a, 0.0))
+            acc[nd] = acc.get(nd, 0.0) + ra * c * u
+    if den > 0:
+        acc = {nd: v / den for nd, v in acc.items()}
+    return acc, voters
+
+
+def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_DIS_GATE) -> dict:
+    """CAPA 仲裁：资格审定 → 广度归一打分 → 无多数/高熵降级 → 标度稳健性检查。
+
+    返回 rows（含资格）、pick（可能为空）、disagreement、mode（fast/conservative/fallback/blocked）、
+    top1、agents、leader_share、stability、veto。
+    """
+    rel = dict(reliability or mas_prior_reliability())
+    score, voters = capa_scores(proposals, rel, "raw")
+    veto = {str(p["node"]) for p in ((proposals or {}).get("audit") or []) if p.get("veto")}
+    detail = {}
+    for a in MAS_AGENT_ORDER:
+        for p in ((proposals or {}).get(a) or []):
+            detail.setdefault(str(p["node"]), {})[a] = {
+                "conf": float(p["conf"]),
+                "util": float(p["util"]),
+                "why_zh": p.get("why_zh", ""),
+                "why_en": p.get("why_en", ""),
+            }
     rows = []
-    for nd, e in acc.items():
-        s = (e["num"] / e["den"]) if e["den"] > 0 else 0.0
-        if e["veto"]:
-            s *= MAS_VETO_FACTOR
-        rows.append({"node": nd, "score": s, "veto": e["veto"], "support": len(e["by"]), "by": e["by"]})
-    rows.sort(key=lambda r: (-r["score"], r["node"]))
+    for nd, s in score.items():
+        by = detail.get(nd, {})
+        rows.append(
+            {
+                "node": nd,
+                "score": float(s),
+                "support": sum(1 for a in voters if a in by),
+                "by": by,
+                "veto": nd in veto,
+                "eligible": nd not in veto,
+            }
+        )
 
-    top1 = {}
-    for a in live:
-        if proposals[a]:
-            top1[a] = proposals[a][0]["node"]
-    dis = 0.0
-    if len(top1) > 1:
-        cnt = {}
-        for nd in top1.values():
-            cnt[nd] = cnt.get(nd, 0) + 1
-        k = float(len(top1))
-        ent = -sum((c / k) * math.log(c / k) for c in cnt.values())
-        dis = max(0.0, min(1.0, ent / math.log(k)))
-
-    mode = "conservative" if dis > gate else "fast"
-    pick = rows[0]["node"] if rows else ""
+    # 投票：各投票者自己的 top-1，票权 r×c（不是一人一票，置信度低的不该把分歧推高）
+    votes, top1 = {}, {}
+    for a in voters:
+        plist = proposals[a]
+        if not plist:
+            continue
+        nd = str(plist[0]["node"])
+        top1[a] = nd
+        w_vote = max(0.05, float(rel.get(a, MAS_RELIAB_PRIOR))) * max(
+            0.0, min(1.0, float(plist[0]["conf"]))
+        )
+        if w_vote > 0:
+            # 置信度为 0 的智能体等于弃权：既不推高熵，也不参与多数判断
+            votes[nd] = votes.get(nd, 0.0) + w_vote
+    dis, leader = 0.0, 1.0
+    if len(votes) > 1:
+        tot = sum(votes.values())
+        ps = [v / tot for v in votes.values() if v > 0] if tot > 0 else []
+        if len(ps) > 1:
+            ent = -sum(p * math.log(p) for p in ps)
+            k = float(len(voters))
+            dis = max(0.0, min(1.0, ent / math.log(k))) if k > 1 else 0.0
+            leader = max(ps)
+    # 主判据：领先者拿不到过半票，就说明没有多数（2 票对 2 票在此触发）
+    no_majority = len(voters) >= 3 and len(votes) >= 2 and leader <= MAS_NO_MAJORITY + 1e-9
+    mode = "conservative" if (no_majority or dis >= gate) else "fast"
+    rows.sort(key=lambda r: (not r["eligible"], -r["score"], r["node"]))
+    eligible = [r for r in rows if r["eligible"]]
+    if not eligible:
+        return {
+            "rows": rows,
+            "pick": "",
+            "disagreement": dis,
+            "mode": "blocked",
+            "top1": top1,
+            "agents": voters,
+            "leader_share": leader,
+            "stability": {"stable": True, "variants": {}},
+            "veto": sorted(veto),
+        }
+    pick = eligible[0]["node"]
     if mode == "conservative":
-        solid = [r for r in rows if r["support"] >= MAS_CONSENSUS_MIN and not r["veto"]]
+        solid = [r for r in eligible if r["support"] >= MAS_CONSENSUS_MIN]
         if solid:
             pick = max(solid, key=lambda r: (r["score"], r["support"]))["node"]
         else:
             mode = "fallback"
+    variants = {}
+    for tf in ("raw", "max", "rank"):
+        sc, _vv = capa_scores(proposals, rel, tf)
+        variants[tf] = max(
+            eligible, key=lambda r: (sc.get(r["node"], 0.0), r["score"], r["support"])
+        )["node"]
     return {
         "rows": rows,
         "pick": pick,
         "disagreement": dis,
         "mode": mode,
         "top1": top1,
-        "agents": live,
+        "agents": voters,
+        "leader_share": leader,
+        "stability": {"stable": len(set(variants.values())) == 1, "variants": variants},
+        "veto": sorted(veto),
     }
+
+
+def mas_shrink_reliability(reliability: dict, steps: int, k: float = MAS_RELIAB_SHRINK) -> dict:
+    """可靠度按有效步数向先验收缩：r' = 0.7 + (r − 0.7)·steps/(steps+k)。
+
+    30 人一个班、每次答错才更新一次，两三次巧合就能让某个 r 冲到 0.9；
+    没有这层收缩，r 的随机波动会大于智能体之间的真实差异。
+    """
+    out = {}
+    for a in MAS_AGENT_ORDER:
+        r = float((reliability or {}).get(a, MAS_RELIAB_PRIOR))
+        lam = (steps / (steps + k)) if steps > 0 else 0.0
+        out[a] = max(0.05, min(0.98, MAS_RELIAB_PRIOR + (r - MAS_RELIAB_PRIOR) * lam))
+    return out
 
 
 def mas_decide(events: list, dag: dict, frame=None, reliability: dict = None,
                gate: float = MAS_DIS_GATE) -> dict:
     """一次完整的 CAPA 决策：后验 → 四智能体提案 → 仲裁。
-    reliability 传 None 时会自动回放时间线做在线可靠度估计；显式传 dict 则跳过回放（更快）。"""
+    reliability 传 None 时自动回放时间线估计可靠度并按有效步数收缩；传 dict 则跳过回放（更快）。"""
     eps = events or []
     post = plkt_posterior(eps, dag) if eps else {n: PLKT_PRIOR for n in dag}
     if frame is None and eps:
         frame = mas_events_frame(eps)
     props = mas_proposals(eps, dag, post=post, frame=frame)
     if reliability is None:
-        rel, steps, _hits = mas_reliability(eps, dag)
+        raw_rel, steps, _hits = mas_reliability(eps, dag)
+        rel = mas_shrink_reliability(raw_rel, steps)
     else:
         rel, steps = dict(reliability), 0
     arb = capa_arbitrate(props, rel, gate)
@@ -10046,9 +10162,12 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
     mode = str(res.get("mode") or "fast")
     rel = res.get("reliability") or mas_prior_reliability()
     steps = int(res.get("reliab_steps") or 0)
+    leader = float(res.get("leader_share") if res.get("leader_share") is not None else 1.0)
+    stb = res.get("stability") or {}
+    n_veto = len(res.get("veto") or [])
     rel_avg = sum(float(rel.get(a, MAS_RELIAB_PRIOR)) for a in MAS_AGENT_ORDER) / len(MAS_AGENT_ORDER)
     who = tr("你", "you") if scope == "student" else tr("本班", "this class")
-    _pick_txt = html.escape(plkt_node_label(pick)) if pick else tr("暂无", "n/a")
+    _pick_txt = html.escape(plkt_node_label(pick)) if pick else tr("无可用候选", "no eligible node")
 
     st.markdown(
         '<div class="gd-kpi-grid">'
@@ -10057,51 +10176,87 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
         f'<div class="gd-kpi-note">{tr("下一轮最该先处理", "next node to work on")}</div></div>'
         f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("仲裁模式", "Arbitration mode")}</div>'
         f'<div class="gd-kpi-val" style="font-size:18px">{html.escape(mas_mode_label(mode))}</div>'
-        f'<div class="gd-kpi-note">{tr("闸门 0.55", "gate 0.55")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("分歧度", "Disagreement")}</div>'
-        f'<div class="gd-kpi-val">{dis * 100:.0f}<small>%</small></div>'
-        f'<div class="gd-kpi-note">{tr("归一化熵 H/log K", "normalised entropy H/log K")}</div></div>'
+        f'<div class="gd-kpi-note">{tr("无多数即降级", "downgrade if no majority")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("领先者票占比", "Leader vote share")}</div>'
+        f'<div class="gd-kpi-val">{leader * 100:.0f}<small>%</small></div>'
+        f'<div class="gd-kpi-note">{tr(f"熵分歧 {dis * 100:.0f}%", f"entropy {dis * 100:.0f}%")}</div></div>'
         f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均可靠度", "Mean reliability")}</div>'
         f'<div class="gd-kpi-val">{rel_avg * 100:.0f}<small>%</small></div>'
-        f'<div class="gd-kpi-note">{tr(f"回放 {steps} 步更新", f"updated over {steps} steps")}</div></div>'
+        f'<div class="gd-kpi-note">{tr(f"回放 {steps} 步（向先验收缩）", f"{steps} steps, shrunk to prior")}</div></div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
+    if mode == "blocked":
+        notice(
+            tr(
+                f"本轮没有可用候选：审核判定 {n_veto} 个被提名节点的证据不可用（区分度不足或题面失效）。"
+                "这不是「没有薄弱点」，而是「现有题目无法区分会不会」——先改题或补测一次，再回来看协同结论。",
+                f"No eligible candidate: the audit agent rejected all {n_veto} nominated nodes because their "
+                "evidence cannot separate who knows from who does not. Fix the items or add one more short quiz, "
+                "then come back.",
+            ),
+            "warn",
+        )
+
+    if stb and not stb.get("stable", True):
+        _v = stb.get("variants") or {}
+        notice(
+            tr(
+                "标度敏感：换用「原值 / 按家归一 / 按家分位」三种收益刻度重算，结论会变成 "
+                + "、".join(sorted({plkt_node_label(v) for v in _v.values()}))
+                + "。说明这几家的收益量纲仍在影响排序，结论只应作参考。",
+                f"Scale-sensitive: recomputing under raw, per-agent normalised and per-agent rank utilities gives "
+                + ", ".join(sorted({plkt_node_label(v) for v in _v.values()}))
+                + ". The utility scales still move the ranking, so treat the pick as a reference only.",
+            ),
+            "info",
+        )
+
     st.markdown(
         '<div class="advice-meta">'
         + tr(
-            f"{who}的协同结论：{plkt_node_label(pick) if pick else '暂无'}。"
-            "四个智能体分别从缺口、可测性、证据质量、先修就绪度提名，仲裁器按「可靠度 × 置信度」"
-            "加权融合，再经过审核否决与分歧闸门得到这个结果——下面每一行都写清了是谁提的、为什么。",
-            f"Consensus for {who}: {plkt_node_label(pick) if pick else 'n/a'}. "
-            "The four agents nominate by gap, testability, evidence quality and prerequisite readiness; "
-            "the arbiter fuses them by reliability-weighted confidence, then applies the audit veto and the "
-            "disagreement gate. Each row below shows who nominated the node and why.",
+            f"{who}的协同结论：{plkt_node_label(pick) if pick else '无可用候选'}。"
+            "诊断、教学、规划三家按「提名广度 + 可靠度 × 置信度」加权打分，审核智能体只做资格审查"
+            "（判为无效题的节点直接出局），领先者拿不到过半票时自动降级为保守一致模式——"
+            "下面每一行都写清了是谁提的、为什么。",
+            f"Consensus for {who}: {plkt_node_label(pick) if pick else 'no eligible node'}. "
+            "Diagnosis, instruction and planning score by breadth plus reliability-weighted confidence; the audit "
+            "agent only screens eligibility, and a leader without a majority share downgrades the decision to a "
+            "conservative consensus. Each row shows who nominated the node and why.",
         )
         + "</div>",
         unsafe_allow_html=True,
     )
 
-    # ---------- 决策表：融合分 + 支持者 + 否决 + 主要理由 ----------
+    # ---------- 决策表：融合分 + 支持广度 + 资格 + 主要理由 ----------
     tbl = []
     for r in rows[:8]:
-        chief = max(
-            r["by"].items(),
-            key=lambda kv: (float(rel.get(kv[0], MAS_RELIAB_PRIOR)) * kv[1]["conf"]),
-        )[0]
-        why = r["by"][chief]["why_en"] if lang() == "en" else r["by"][chief]["why_zh"]
+        voters_by = {a: v for a, v in r["by"].items() if a != "audit"}
+        if voters_by:
+            chief = max(
+                voters_by.items(),
+                key=lambda kv: (float(rel.get(kv[0], MAS_RELIAB_PRIOR)) * kv[1]["conf"]),
+            )[0]
+            why = voters_by[chief]["why_en"] if lang() == "en" else voters_by[chief]["why_zh"]
+            chief_txt = mas_agent_name(chief) + tr("：", ": ") + why
+        else:
+            audit_p = (r["by"] or {}).get("audit") or {}
+            why = audit_p.get("why_en" if lang() == "en" else "why_zh", "")
+            chief_txt = mas_agent_name("audit") + tr("：", ": ") + why
         tbl.append(
             {
                 tr("节点", "Node"): plkt_node_label(r["node"]),
                 tr("融合分 S", "Score S"): round(float(r["score"]), 3),
                 tr("支持智能体", "Support"): int(r["support"]),
-                tr("审核", "Audit"): tr("否决", "vetoed") if r["veto"] else tr("通过", "pass"),
-                tr("主要理由（提出者：理由）", "Main reason (agent: why)"): mas_agent_name(chief) + tr("：", ": ") + why,
+                tr("资格", "Eligibility"): tr("出局（无效题）", "rejected (bad item)")
+                if r["veto"]
+                else tr("可用", "eligible"),
+                tr("主要理由（提出者：理由）", "Main reason (agent: why)"): chief_txt,
             }
         )
     st.markdown(
-        f'<div class="lab-block-title">{tr("仲裁决策表（按融合分降序）", "Arbitration table (by score)")}</div>',
+        f'<div class="lab-block-title">{tr("仲裁决策表（可用者在前，按融合分降序）", "Arbitration table (eligible first, by score)")}</div>',
         unsafe_allow_html=True,
     )
     _df = pd.DataFrame(tbl)
@@ -10119,26 +10274,23 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
     for a in MAS_AGENT_ORDER:
         plist = (res.get("proposals") or {}).get(a) or []
         r_a = float(rel.get(a, MAS_RELIAB_PRIOR))
+        role = tr("资格审查看门", "eligibility gate") if a == "audit" else tr("投票者", "voter")
+        head = (
+            f'<h4>{html.escape(mas_agent_name(a))}'
+            f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
+            f'　{role}　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
+        )
         if plist:
             first = plist[0]
             body = "".join(
                 f'<div class="advice-meta">· {html.escape(plkt_node_label(p["node"]))}'
-                f'　c={p["conf"]:.2f}　u={p["util"]:.2f}</div>'
+                f'　c={p["conf"]:.2f}　u={p["util"]:.2f}'
+                f'{"　" + tr("否决", "veto") if p.get("veto") else ""}</div>'
                 for p in plist
             )
-            head = (
-                f'<h4>{html.escape(mas_agent_name(a))}'
-                f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
-                f'　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
-                f'<p>{html.escape(plkt_node_label(first["node"]))}</p>'
-            )
+            head += f'<p>{html.escape(plkt_node_label(first["node"]))}</p>'
         else:
             body = f'<div class="advice-meta">{tr("本轮无提名", "no nomination")}</div>'
-            head = (
-                f'<h4>{html.escape(mas_agent_name(a))}'
-                f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
-                f'　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
-            )
         cards += f'<div class="gd-card">{head}{body}</div>'
     st.markdown(
         f'<div class="lab-block-title">{tr("各智能体提案（c=置信度，u=收益）", "Agent proposals (c=confidence, u=utility)")}</div>'
@@ -10151,36 +10303,43 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
         st.markdown(
             '<div class="advice-meta">'
             + tr(
-                "① 提案：每个智能体只输出 (节点, 置信度 c, 收益 u, 理由)，互不共享中间量。"
-                "诊断的 c=n/(n+2)、u=1−掌握度；教学的 c=n/(n+4)（与收缩系数同一口径）、u=信息量归一化；"
-                "审核的 c=min(1,n/12)、u 按区分度判定分档，判为无效题时置否决；"
-                "规划的 u=(0.6−最弱先修掌握)/0.6，c=先修已测比例×证据饱和。"
-                "② 融合：S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a)，即按「可靠度×置信度」加权的均值，"
-                "不是等权投票，也不是不同量纲的直接相加。"
-                "③ 否决：审核判为无效题的节点，S 乘以 0.35，保留但沉底，避免「题坏了还拿它排优先级」。"
-                "④ 分歧：dis=H(p)/log K，p 为各智能体首选节点的票占比；dis>0.55 时只采纳 ≥2 家共同提名且未被否决的节点，"
-                "凑不出就退回单点最高分并标注「无共识」。"
-                "⑤ 可靠度：r_i←(1−0.2)r_i+0.2·1[top-1 命中接下来三条作答里的答错节点]，先验 0.7；"
-                "窗口内没有答错就不做监督，避免拿做题顺序当信号。"
-                "失效边界：证据 <2 题/节点时四家置信度整体偏低，此时结论与「最上游薄弱节点」基线接近，"
-                "应当作排序参考而非诊断；审核否决依赖 ≥12 人样本，个人层面基本不触发。",
-                "① Proposals: each agent emits (node, confidence c, utility u, reason) without sharing intermediates. "
-                "Diagnosis: c=n/(n+2), u=1−mastery. Instruction: c=n/(n+4) (same horizon as the shrinkage constant), "
-                "u=normalised Fisher information. Audit: c=min(1,n/12), u graded by the discrimination verdict, and a "
-                "veto when the item is judged unusable. Planning: u=(0.6−weakest prerequisite mastery)/0.6, "
-                "c=measured-parent share × evidence saturation. "
-                "② Fusion: S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a) — a reliability-weighted mean of confidences, "
-                "neither an equal-weight vote nor a sum across incommensurable units. "
-                "③ Veto: nodes judged unusable are multiplied by 0.35 so they sink but do not vanish. "
-                "④ Disagreement: dis=H(p)/log K over the top-1 votes; above 0.55 only nodes nominated by at least two "
-                "agents and not vetoed are eligible, and if none qualifies the single best score is returned and labelled "
-                "as having no consensus. "
+                "① 提案：每个智能体只输出 (节点, 置信度 c, 收益 u, 理由)。诊断 c=n/(n+2)、u=1−掌握度；"
+                "教学 c=n/(n+4)（与收缩系数同一口径）、u=信息量除以本轮最大值；"
+                "规划 u=(0.6−最弱先修掌握)/0.6、c=已测先修比例×证据饱和；"
+                "审核 c=min(1,n/12)，按区分度给出「可用/临界/极端难度/无效」四档，无效即否决。"
+                "② 打分：S(a)=Σ_{i∈N(a)} r_i·c_i(a)·u_i(a) ÷ Σ_{i∈投票者} r_i，分母固定为全部投票者的可靠度之和，"
+                "所以「被更多家提名」会加分：单提名节点上界约 1/3，四家一致才可能接近 1。"
+                "③ 资格：审核判为无效题的节点直接出局，不再用「u=0 进分母 + 再乘系数」的双重折减；"
+                "全部出局时输出「无可用候选」并提示改题，而不是退回被否决的节点。"
+                "④ 分歧：票权为 r_i×c_i，领先者票占比 ≤0.5 即视为没有多数（2 票对 2 票在此触发），"
+                "熵 dis=H/logK 只作辅助与展示。"
+                "⑤ 可靠度：r_i←(1−0.2)r_i+0.2·1[top-1 命中接下来三条作答里的答错节点]；"
+                "未测=缺失不更新，命中记 1、测了且对记 0；有效步数 <4 时向先验 0.7 收缩。"
+                "⑥ 稳健性：同时用原值、按家归一、按家分位三种收益刻度重算，三者结论一致才标为稳健，"
+                "不一致时直接提示「标度敏感」。"
+                "失效边界：证据 2 题/节点时掌握度后验半宽约 ±0.27，30 人时区分度换算出 a 的标准误约 2.3，"
+                "仲裁真正有分辨力的是先验排序与先修顺序；本模块不宣称比「最上游薄弱节点」基线更准，"
+                "只提供可复核、可解释的排序。可靠度仍是弱监督：答错集中在本轮难点，命中率高不等于诊断准。",
+                "① Proposals: each agent emits (node, confidence c, utility u, reason). Diagnosis: c=n/(n+2), "
+                "u=1−mastery. Instruction: c=n/(n+4), u=Fisher information over the round maximum. Planning: "
+                "u=(0.6−weakest prerequisite mastery)/0.6, c=measured-parent share × evidence saturation. Audit: "
+                "c=min(1,n/12), four verdicts (usable / marginal / extreme / unusable) with a veto for unusable items. "
+                "② Scoring: S(a)=Σ_{i in N(a)} r_i·c_i(a)·u_i(a) divided by Σ r_i over all voters — the fixed "
+                "denominator keeps nomination breadth, so a single nomination caps near 1/3 and only full agreement "
+                "approaches 1. "
+                "③ Eligibility: nodes judged unusable are removed outright, with no double discount; if nothing is "
+                "left the page says there is no eligible candidate instead of silently returning a rejected node. "
+                "④ Disagreement: votes weigh r_i×c_i, and a leader share of 0.5 or less counts as no majority (this is "
+                "where a 2-2 split triggers); entropy H/log K is only auxiliary and shown for reference. "
                 "⑤ Reliability: r_i←(1−0.2)r_i+0.2·1[top-1 hits a node answered wrongly within the next three "
-                "responses], prior 0.7; steps with no wrong answer give no supervision, so item order never "
-                "acts as a signal. "
-                "Limits: below two items per node all confidences are low, the result approaches the most-upstream-weak "
-                "baseline and must be read as an ordering rather than a diagnosis; the audit veto needs 12+ students, "
-                "so it rarely fires per student.",
+                "responses]; untested nodes count as missing and leave r untouched; fewer than four effective steps "
+                "are shrunk back toward the 0.7 prior. "
+                "⑥ Robustness: the ranking is recomputed under raw, per-agent normalised and per-agent rank "
+                "utilities, and is labelled stable only when all three agree. "
+                "Limits: at two items per node the mastery posterior half-width is about ±0.27 and the standard error "
+                "of the discrimination-derived a is about 2.3 with 30 students, so what really carries signal here is "
+                "the prior ranking and the prerequisite order. This module does not claim to beat the "
+                "most-upstream-weak-node baseline; it offers an auditable, explainable ordering instead.",
             )
             + "</div>",
             unsafe_allow_html=True,
