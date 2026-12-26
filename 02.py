@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""多智能体导学系统（首发课程包《机器视觉》）—— 师-机-生协同导学系统（Streamlit）"""
+"""多智能体导学系统源码。课程包《机器视觉》，Streamlit 单文件应用。"""
 
 import ast
 import base64
