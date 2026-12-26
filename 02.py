@@ -600,7 +600,7 @@ header[data-testid="stHeader"],
     max-height: calc(100vh - 320px) !important;
     overflow-y: auto !important;
     overscroll-behavior: contain !important;
-    padding: 4px 8px 4px 2px !important;
+    padding: 8px 12px 8px 12px !important;
     scrollbar-width: thin;
     scrollbar-color: #e4e4e4 transparent;
 }
@@ -631,7 +631,7 @@ header[data-testid="stHeader"],
 [data-testid="stChatMessage"] {
     background: transparent !important;
     border: none !important;
-    padding: 20px 2px !important;
+    padding: 18px 14px !important;
     gap: 0 !important;
     border-bottom: 1px solid #f5f7fa;
 }
@@ -642,7 +642,7 @@ header[data-testid="stHeader"],
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
     background: #f7f7f8 !important;
     border-radius: 14px !important;
-    padding: 16px 18px !important;
+    padding: 16px 20px !important;
     border-bottom: none !important;
     margin-bottom: 6px;
 }
