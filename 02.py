@@ -3243,6 +3243,35 @@ pre, code, .stCode, kbd, samp {
     overflow-x: auto;
     white-space: pre;
 }
+/* 矩阵 / 行列式：分行排版，左右括号撑高，行列一眼看清 */
+.gd-mtx {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    margin: 1px 4px;
+    vertical-align: middle;
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #22262e;
+}
+.gd-mtx-br {
+    display: inline-block;
+    font-size: 2.3em;
+    line-height: 1;
+    font-weight: 300;
+    color: #2b303a;
+    transform: scaleX(.62);
+}
+.gd-mtx-g {
+    display: inline-grid;
+    gap: 0 14px;
+    padding: 0 3px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.gd-mtx-g span { white-space: nowrap; }
+
 .gd-mono {
     font-family: "JetBrains Mono", "Consolas", "Courier New", monospace;
     font-variant-numeric: tabular-nums;
@@ -8377,14 +8406,59 @@ TOPIC_DEEP.update(
 )
 
 
+_MTX_2D = re.compile(r"\[\[\s*[^\[\]]+?\s*\](?:\s*[,，]\s*\[\s*[^\[\]]+?\s*\])+\]")
+
+
+def _mtx_cells(row: str) -> list:
+    """一行矩阵元素：允许逗号、中文逗号或空格分隔。"""
+    return [c.strip() for c in re.split(r"[,，]|\s{2,}", str(row or "")) if c.strip()]
+
+
+def _mtx_html(text: str) -> str:
+    """把 [[1,2],[3,4]] 这类内联矩阵改写成「分行 + 括号」的排版。
+
+    仅作用于矩阵字面量，其余文字原样保留；解析不出两行以上时不动。
+    """
+    s = str(text or "")
+    if "[[" not in s:
+        return s
+
+    def _one(m) -> str:
+        rows = [_mtx_cells(r) for r in re.findall(r"\[([^\[\]]*)\]", m.group(0))]
+        rows = [r for r in rows if r]
+        if len(rows) < 2:
+            return m.group(0)
+        cols = max(len(r) for r in rows)
+        cells = "".join("<span>%s</span>" % html.escape(c) for r in rows for c in r)
+        return (
+            '<span class="gd-mtx"><span class="gd-mtx-br">[</span>'
+            '<span class="gd-mtx-g" style="grid-template-columns:repeat(%d,minmax(16px,auto))">%s</span>'
+            '<span class="gd-mtx-br">]</span></span>' % (cols, cells)
+        )
+
+    return _MTX_2D.sub(_one, s)
+
+
+def _deep_math(block: dict) -> dict:
+    """深度讲解的所有字段过一遍矩阵排版，其余结构保持不变。"""
+    out = dict(block)
+    for key in ("intuition", "focus", "example"):
+        if isinstance(out.get(key), str):
+            out[key] = _mtx_html(out[key])
+    for key in ("chain", "pitfall", "check"):
+        if isinstance(out.get(key), list):
+            out[key] = [_mtx_html(x) if isinstance(x, str) else x for x in out[key]]
+    return out
+
+
 def deep_of(topic: str) -> dict:
     """取知识点的深度讲解；没有专门数据时由既有讲义字段兜底，保证结构一致。"""
     rec = TOPIC_DEEP.get(str(topic or ""))
     if isinstance(rec, dict):
         block = rec.get("en" if lang() == "en" else "zh")
         if isinstance(block, dict) and block:
-            return block
-    return _deep_fallback(topic)
+            return _deep_math(block)
+    return _deep_math(_deep_fallback(topic))
 
 
 def _deep_fallback(topic: str) -> dict:
@@ -9720,16 +9794,16 @@ def mas_prior_reliability() -> dict:
 def mas_mode_label(mode: str) -> str:
     """仲裁模式的中英显示。"""
     zh = {
-        "fast": "快速模式",
-        "conservative": "保守一致模式",
-        "fallback": "保守模式·无共识",
-        "blocked": "无可用候选",
+        "fast": "意见一致 · 直接定",
+        "conservative": "意见不一 · 走保守方案",
+        "fallback": "没有共识 · 只给保守建议",
+        "blocked": "没有可用候选",
     }
     en = {
-        "fast": "Fast mode",
-        "conservative": "Conservative consensus",
-        "fallback": "Conservative, no consensus",
-        "blocked": "No eligible candidate",
+        "fast": "agreed · direct pick",
+        "conservative": "split · safer plan",
+        "fallback": "no consensus · safer plan only",
+        "blocked": "no usable candidate",
     }
     return tr(zh.get(mode, mode), en.get(mode, mode))
 
@@ -10171,18 +10245,18 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
 
     st.markdown(
         '<div class="gd-kpi-grid">'
-        f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("协同结论", "Consensus pick")}</div>'
+        f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("建议先补这块", "Work on this first")}</div>'
         f'<div class="gd-kpi-val" style="font-size:22px;line-height:1.35">{_pick_txt}</div>'
-        f'<div class="gd-kpi-note">{tr("下一轮最该先处理", "next node to work on")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("仲裁模式", "Arbitration mode")}</div>'
+        f'<div class="gd-kpi-note">{tr("四个智能体合议后的第一选择", "first choice after the four agents confer")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("合议是怎么定的", "How the call was made")}</div>'
         f'<div class="gd-kpi-val" style="font-size:18px">{html.escape(mas_mode_label(mode))}</div>'
-        f'<div class="gd-kpi-note">{tr("无多数即降级", "downgrade if no majority")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("领先者票占比", "Leader vote share")}</div>'
+        f'<div class="gd-kpi-note">{tr("意见不统一时自动换保守方案", "a split panel falls back to the safer plan")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("几家选了同一块", "How many picked the same")}</div>'
         f'<div class="gd-kpi-val">{leader * 100:.0f}<small>%</small></div>'
-        f'<div class="gd-kpi-note">{tr(f"熵分歧 {dis * 100:.0f}%", f"entropy {dis * 100:.0f}%")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均可靠度", "Mean reliability")}</div>'
+        f'<div class="gd-kpi-note">{tr("过半才算有共识", "over half counts as consensus")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("这些判断平时的准头", "How often these calls were right")}</div>'
         f'<div class="gd-kpi-val">{rel_avg * 100:.0f}<small>%</small></div>'
-        f'<div class="gd-kpi-note">{tr(f"回放 {steps} 步（向先验收缩）", f"{steps} steps, shrunk to prior")}</div></div>'
+        f'<div class="gd-kpi-note">{tr(f"按过去 {steps} 次命中情况估计", f"estimated from {steps} past hits")}</div></div>'
         "</div>",
         unsafe_allow_html=True,
     )
@@ -10203,12 +10277,12 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
         _v = stb.get("variants") or {}
         notice(
             tr(
-                "标度敏感：换用「原值 / 按家归一 / 按家分位」三种收益刻度重算，结论会变成 "
+                "换个算法口径重算（原值 / 各家归一 / 各家排名），结论会变成 "
                 + "、".join(sorted({plkt_node_label(v) for v in _v.values()}))
-                + "。说明这几家的收益量纲仍在影响排序，结论只应作参考。",
-                f"Scale-sensitive: recomputing under raw, per-agent normalised and per-agent rank utilities gives "
+                + "。说明这次排序还受各家打分尺度影响，把它当参考就好。",
+                "Recomputing with three different scales (raw, per-agent normalised, per-agent rank) would land on "
                 + ", ".join(sorted({plkt_node_label(v) for v in _v.values()}))
-                + ". The utility scales still move the ranking, so treat the pick as a reference only.",
+                + ". This ranking is therefore still scale-dependent — read it as a reference.",
             ),
             "info",
         )
@@ -10216,14 +10290,16 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
     st.markdown(
         '<div class="advice-meta">'
         + tr(
-            f"{who}的协同结论：{plkt_node_label(pick) if pick else '无可用候选'}。"
-            "诊断、教学、规划三家按「提名广度 + 可靠度 × 置信度」加权打分，审核智能体只做资格审查"
-            "（判为无效题的节点直接出局），领先者拿不到过半票时自动降级为保守一致模式——"
+            f"给{who}的结论：这一轮先补「{plkt_node_label(pick) if pick else '暂无可用的一块'}」。"
+            "四个智能体各看一个角度，谁被更多家提名、谁平时判断更准，得分就更高；"
+            "审核智能体只做一件事——判断这道题能不能分出「会不会」，分不出的不算候选；"
+            "领先的那块如果没拿到过半票权，就自动换成更稳的保守方案。"
             "下面每一行都写清了是谁提的、为什么。",
-            f"Consensus for {who}: {plkt_node_label(pick) if pick else 'no eligible node'}. "
-            "Diagnosis, instruction and planning score by breadth plus reliability-weighted confidence; the audit "
-            "agent only screens eligibility, and a leader without a majority share downgrades the decision to a "
-            "conservative consensus. Each row shows who nominated the node and why.",
+            f"Call for {who}: start with \u201c{plkt_node_label(pick) if pick else 'nothing usable yet'}\u201d this round. "
+            "Each agent looks from one angle; a node scores higher when more agents nominate it and when those "
+            "agents have been right more often. The audit agent does one job only — deciding whether an item can "
+            "tell who knows from who does not — and a leader without over half of the vote weight falls back to "
+            "the safer plan. Every row below says who nominated what and why.",
         )
         + "</div>",
         unsafe_allow_html=True,
@@ -10246,17 +10322,17 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
             chief_txt = mas_agent_name("audit") + tr("：", ": ") + why
         tbl.append(
             {
-                tr("节点", "Node"): plkt_node_label(r["node"]),
-                tr("融合分 S", "Score S"): round(float(r["score"]), 3),
-                tr("支持智能体", "Support"): int(r["support"]),
-                tr("资格", "Eligibility"): tr("出局（无效题）", "rejected (bad item)")
+                tr("知识点", "Knowledge point"): plkt_node_label(r["node"]),
+                tr("综合得分（0–1）", "Score (0-1)"): round(float(r["score"]), 3),
+                tr("有几家提名", "Nominations"): int(r["support"]),
+                tr("能不能用", "Usable"): tr("不能用（题目分不出会不会）", "unusable (item cannot separate)")
                 if r["veto"]
-                else tr("可用", "eligible"),
-                tr("主要理由（提出者：理由）", "Main reason (agent: why)"): chief_txt,
+                else tr("能用", "usable"),
+                tr("为什么（谁提的：理由）", "Why (who: reason)"): chief_txt,
             }
         )
     st.markdown(
-        f'<div class="lab-block-title">{tr("仲裁决策表（可用者在前，按融合分降序）", "Arbitration table (eligible first, by score)")}</div>',
+        f'<div class="lab-block-title">{tr("候选排序（能用的排前面，得分从高到低）", "Ranked candidates (usable first, highest score first)")}</div>',
         unsafe_allow_html=True,
     )
     _df = pd.DataFrame(tbl)
@@ -10274,18 +10350,19 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
     for a in MAS_AGENT_ORDER:
         plist = (res.get("proposals") or {}).get(a) or []
         r_a = float(rel.get(a, MAS_RELIAB_PRIOR))
-        role = tr("资格审查看门", "eligibility gate") if a == "audit" else tr("投票者", "voter")
+        role = tr("只做资格审查，不参与投票", "screens only, no vote") if a == "audit" else tr("参与投票", "votes")
         head = (
             f'<h4>{html.escape(mas_agent_name(a))}'
             f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
-            f'　{role}　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
+            f'　{role}　{tr("历史准头", "track record")} {r_a:.2f}</span></h4>'
         )
         if plist:
             first = plist[0]
             body = "".join(
                 f'<div class="advice-meta">· {html.escape(plkt_node_label(p["node"]))}'
-                f'　c={p["conf"]:.2f}　u={p["util"]:.2f}'
-                f'{"　" + tr("否决", "veto") if p.get("veto") else ""}</div>'
+                + tr(f'　把握 {p["conf"]:.2f} · 收益 {p["util"]:.2f}',
+                     f'　sure {p["conf"]:.2f} · gain {p["util"]:.2f}')
+                + f'{"　" + tr("否决", "veto") if p.get("veto") else ""}</div>'
                 for p in plist
             )
             head += f'<p>{html.escape(plkt_node_label(first["node"]))}</p>'
@@ -10293,13 +10370,31 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
             body = f'<div class="advice-meta">{tr("本轮无提名", "no nomination")}</div>'
         cards += f'<div class="gd-card">{head}{body}</div>'
     st.markdown(
-        f'<div class="lab-block-title">{tr("各智能体提案（c=置信度，u=收益）", "Agent proposals (c=confidence, u=utility)")}</div>'
+        f'<div class="lab-block-title">{tr("四个智能体各自提了什么（置信度＝有多大把握，收益＝补它值不值）", "What each agent proposed (confidence = how sure, gain = how much it helps)")}</div>'
         f'<div class="gd-card-grid">{cards}</div>',
         unsafe_allow_html=True,
     )
 
     # ---------- 方法说明与失效边界 ----------
-    with st.expander(tr("这套协同是怎么算的（方法、参数与失效边界）", "How the collaboration is computed (method, parameters, limits)")):
+    with st.expander(tr("四个智能体是怎么商量的（白话版 + 算法细节）", "How the four agents confer (plain version + details)")):
+        st.markdown(
+            '<div class="advice-meta">'
+            + tr(
+                "白话版五步：① 四个智能体各看一个角度，各自报「哪块最该先动」并给出理由；"
+                "② 每个智能体过去判断得准不准，会折算成它这一票的分量；"
+                "③ 审核智能体只判断「这道题能不能分出会不会」，分不出的直接不算候选；"
+                "④ 领先的那块如果没拿到过半票权，就换成更稳的保守方案；"
+                "⑤ 最后按综合得分排序，把候选、得分和理由一起摊开给你核对。下面这段是同一件事的技术写法。",
+                "Plain version: 1) each agent looks from one angle and reports the node that should move first, "
+                "with a reason; 2) how often an agent was right in the past becomes the weight of its vote; "
+                "3) the audit agent only decides whether an item can separate who knows from who does not, and "
+                "unusable items drop out; 4) a leader without over half of the vote weight falls back to the safer "
+                "plan; 5) everything is then ranked by total score with candidates, scores and reasons laid out "
+                "for you to check. The paragraph below is the same thing in technical form.",
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
         st.markdown(
             '<div class="advice-meta">'
             + tr(
@@ -10353,8 +10448,8 @@ def render_mas_student() -> None:
     section_head(
         "09",
         "协同决策台",
-        "四个智能体分别看掌握度、可测性、证据质量与先修关系，各自提名一个节点，再由仲裁器合并；"
-        "它们吵架时会自动降级为保守方案，并把每条理由摊开给你看。",
+        "四个智能体各看一个角度——你哪块最不会、练哪块最划算、题目分不分得清、先修够不够——"
+        "各自推荐一块，再合成一条「先补哪」的建议；意见不一致时会换成更稳的方案，理由全部摊开写给你。",
     )
     ev = load_evidence()
     if ev.empty or not sid:
@@ -10401,7 +10496,7 @@ def render_mas_board(roster: list, course: str) -> None:
     section_head(
         "09",
         "课堂协同决策",
-        "四个智能体各提名、审核可否决、分歧过大自动降级——把「下一轮先补哪一块」从经验判断变成可复核的仲裁过程。",
+        "把「下一轮先补哪一块」交给四个智能体各提一次，再按合议规则定夺；意见分歧大的学生会单独列出来，方便约谈补测。",
     )
     ev = load_evidence()
     if ev is None or len(ev) == 0 or "学号" not in ev.columns:
@@ -10448,47 +10543,47 @@ def render_mas_board(roster: list, course: str) -> None:
         srows.append(
             {
                 tr("学生", "Student"): name_map.get(sid_txt) or sid_txt,
-                tr("协同结论", "Consensus pick"): plkt_node_label(r_one["pick"]) if r_one["pick"] else tr("暂无", "n/a"),
-                tr("分歧度", "Disagreement"): round(float(r_one["disagreement"]) * 100),
-                tr("模式", "Mode"): mas_mode_label(r_one["mode"]),
-                tr("证据条数", "Evidence rows"): len(evs),
+                tr("建议先补", "Pick first"): plkt_node_label(r_one["pick"]) if r_one["pick"] else tr("暂无", "n/a"),
+                tr("分歧程度（%）", "Split (%)"): round(float(r_one["disagreement"]) * 100),
+                tr("合议方式", "How it was decided"): mas_mode_label(r_one["mode"]),
+                tr("作答条数", "Answers"): len(evs),
             }
         )
-    n_cons = sum(1 for r in srows if r[tr("模式", "Mode")] != mas_mode_label("fast"))
+    n_cons = sum(1 for r in srows if r[tr("合议方式", "How it was decided")] != mas_mode_label("fast"))
     n_veto = sum(1 for r in res["rows"] if r["veto"])
-    dis_avg = round(sum(float(r[tr("分歧度", "Disagreement")]) for r in srows) / max(1, len(srows)))
+    dis_avg = round(sum(float(r[tr("分歧程度（%）", "Split (%)")]) for r in srows) / max(1, len(srows)))
     st.markdown(
         '<div class="gd-kpi-grid">'
         f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("参与学生", "Students")}</div>'
         f'<div class="gd-kpi-val">{len(srows)}<small>/ {len(roster)}</small></div>'
         f'<div class="gd-kpi-note">{tr("有作答证据", "with evidence")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("保守模式人数", "Conservative cases")}</div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("意见不一致的学生", "Students with a split panel")}</div>'
         f'<div class="gd-kpi-val">{n_cons}</div>'
-        f'<div class="gd-kpi-note">{tr("智能体分歧较大", "agents disagreed")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均分歧度", "Mean disagreement")}</div>'
+        f'<div class="gd-kpi-note">{tr("四个智能体没谈拢，补一次测验能分清", "agents disagreed; one more quiz would settle it")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均分歧程度", "Mean disagreement")}</div>'
         f'<div class="gd-kpi-val">{dis_avg}<small>%</small></div>'
         f'<div class="gd-kpi-note">{tr("越低越一致", "lower is more aligned")}</div></div>'
-        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("审核否决节点", "Nodes vetoed")}</div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("被判「题目无效」的知识点", "Nodes with unusable items")}</div>'
         f'<div class="gd-kpi-val">{n_veto}</div>'
-        f'<div class="gd-kpi-note">{tr("区分度不足", "weak discrimination")}</div></div>'
+        f'<div class="gd-kpi-note">{tr("题目分不出会不会", "items cannot separate")}</div></div>'
         "</div>",
         unsafe_allow_html=True,
     )
 
     if srows:
         st.markdown(
-            f'<div class="lab-block-title">{tr("逐生仲裁（按分歧度降序）", "Per-student arbitration (by disagreement)")}</div>'
+            f'<div class="lab-block-title">{tr("逐个学生看（分歧大的排前面）", "Student by student (largest split first)")}</div>'
             '<div class="advice-meta">'
             + tr(
-                "分歧度高的学生最值得单独谈一次：不是他学得差，而是四个智能体对他的判断不一致，"
-                "说明现有证据指向不同的薄弱点，需要补一次测验来分清。",
+                "分歧大的学生最值得单独谈一次：不是他学得差，而是四个智能体对他的判断对不上，"
+                "说明现有答卷指向了不同的薄弱点，再补一次小测就能分清。",
                 "Students with high disagreement deserve a one-to-one chat: the agents do not agree on what is "
                 "weak, which means the evidence points at different nodes and one more quiz would separate them.",
             )
             + "</div>",
             unsafe_allow_html=True,
         )
-        _sdf = pd.DataFrame(srows).sort_values(tr("分歧度", "Disagreement"), ascending=False)
+        _sdf = pd.DataFrame(srows).sort_values(tr("分歧程度（%）", "Split (%)"), ascending=False)
         st.dataframe(_sdf, hide_index=True, width="stretch")
         st.download_button(
             tr("导出逐生仲裁 CSV", "Export per-student arbitration CSV"),
@@ -11092,6 +11187,170 @@ def deep_guide_reply(topic: str, level: str, diag_text: str, seeking: bool, guid
         out.append(f"\n参考：{ref}，可先翻到这一块对照阅读。")
     out.append("\n本轮先停在第 3 步：请先回答第 2 问，再进入理解验证。")
     return "\n".join(out), ask
+
+
+
+# ---- 多智能体协同答疑：引导 → 出题 → 判卷 → 追问 → 总结 ----
+QA_ROLE_ZH = {
+    "guide": "① 引导员 · 先把这块讲清楚",
+    "quiz": "② 出题员 · 马上考你一次",
+    "check": "③ 判卷员 · 看你的回答还差哪一句",
+    "probe": "④ 追问员 · 先问清你卡在第几步",
+    "wrap": "⑤ 总结员 · 三句话收尾",
+}
+QA_ROLE_EN = {
+    "guide": "1 Guide · the idea in plain words",
+    "quiz": "2 Quiz master · one question for you",
+    "check": "3 Checker · where your answer still falls short",
+    "probe": "4 Prober · which step blocks you",
+    "wrap": "5 Summariser · three lines to close",
+}
+
+
+def qa_role_line(role: str) -> str:
+    """回复里的角色抬头：学生一眼看出这句话出自哪个智能体。"""
+    return "**" + tr(QA_ROLE_ZH.get(role, ""), QA_ROLE_EN.get(role, "")) + "**"
+
+
+def qa_split_sections(reply: str) -> tuple:
+    """把讲解正文与最后一节「递进三问」拆开：正文归引导员，三问归出题员。"""
+    for mark in ("**⑦ 递进三问**", "**7 Three-step questions**"):
+        if mark in str(reply):
+            head, tail = str(reply).split(mark, 1)
+            return head.strip(), tail.strip()
+    return str(reply).strip(), ""
+
+
+def qa_guide_turn(topic: str, level: str, diag_text: str, seeking: bool, guide: str,
+                  ref: str, question: str = "", focus: str = "") -> tuple:
+    """引导员讲思路、出题员接着出题：一次回复换两次手，但只让回答一道题。"""
+    reply, ask = deep_guide_reply(
+        topic, level, diag_text, seeking, guide, ref, question=question, focus=focus,
+    )
+    head, tail = qa_split_sections(reply)
+    out = [qa_role_line("guide"), head]
+    if tail:
+        out += ["", qa_role_line("quiz"), tail]
+    return "\n".join(out), ask
+
+
+def qa_summary(topic: str) -> str:
+    """总结员的三句话：一句话定义、骨架要点、下一步去处。"""
+    _prev, nxt = topic_neighbors(topic)
+    if lang() == "en":
+        info = _en_content(topic)
+        head = str(info.get("summary", "") or "").strip()
+        pts = [str(p) for p in list(info.get("points", []) or [])][:3]
+        lines = [f"- In one line: {head}"] if head else []
+        if pts:
+            lines.append("- The skeleton: " + "; ".join(pts))
+        where = f"move on to {topic_label(nxt)}" if nxt else "try one mixed question on this point"
+        lines.append(
+            f"- Next: {where}, or keep asking me any step here — I will split it finer until you can say it "
+            "in your own words."
+        )
+        return "\n".join(lines)
+    notes = str(TOPIC_NOTES.get(topic, "") or "").strip()
+    pts = [str(p) for p in list(TOPIC_KEYPOINTS.get(topic, []) or [])][:3]
+    lines = [f"- 一句话：「{notes}」"] if notes else []
+    if pts:
+        lines.append("- 骨架三句：" + "；".join(pts))
+    if nxt:
+        lines.append(f"- 下一步：把「{nxt}」接上，或者就这一块继续追问我——你说不清的那一步，我再拆小一层。")
+    else:
+        lines.append("- 下一步：就这一块来一道混合题，或者继续追问我任何一步。")
+    return "\n".join(lines)
+
+
+def qa_probe_ask(topic: str, tries: int = 0) -> str:
+    """追问员：把「不会」拆成三层，学生只回一个编号即可。"""
+    if lang() == "en":
+        pts = [str(p) for p in list(_en_content(topic).get("points", []) or [])][:2]
+        p1 = pts[0] if pts else str(_en_content(topic).get("summary", ""))
+        p2 = pts[1] if len(pts) > 1 else p1
+        head = "Do not retype your answer yet. Tell me which layer blocks you — one number is enough:"
+        body = [
+            f"1 what “{p1}” actually means",
+            f"2 why {p1} has to come before {p2}",
+            "3 walking the same numbers or the same example once more",
+        ]
+        tail = "Pick a layer and I will re-explain that layer only, then hand the same question back to you."
+        if tries >= 2:
+            tail += " You have tried twice, so a single layer at a time is the faster route."
+        return "\n".join([head] + body + [tail])
+    pts = [str(p) for p in list(TOPIC_KEYPOINTS.get(topic, []) or [])][:2]
+    p1 = pts[0] if pts else str(TOPIC_NOTES.get(topic, ""))
+    p2 = pts[1] if len(pts) > 1 else p1
+    lines = [
+        "先别重答。告诉我你卡在哪一层，回一个编号就行：",
+        f"1 「{p1}」到底是什么意思",
+        f"2 为什么必须先有 {p1}，才谈得上 {p2}",
+        "3 跟着同样的数或同一个例子再走一遍",
+        "你选哪一层，我就只重讲那一层，然后把刚才那道题还给你。",
+    ]
+    if tries >= 2:
+        lines[-1] = "你已经答了两次，一层一层来会更快：选一个编号，我只讲那一层，再把题还给你。"
+    return "\n".join(lines)
+
+
+def qa_probe_pick(text: str, ctx: dict = None) -> str:
+    """追问阶段的编号识别：只在「追问员刚问完」且回复很短时生效，避免误伤正常作答。"""
+    ctx = ctx or {}
+    if not ctx.get("probe"):
+        return ""
+    s = re.sub(r"\s+", "", str(text or ""))
+    if not s or len(s) > 10:
+        return ""
+    for key, marks in (("1", ("①", "1", "一")), ("2", ("②", "2", "二")), ("3", ("③", "3", "三"))):
+        if any(m in s for m in marks):
+            return key
+    return ""
+
+
+def qa_probe_reply(topic: str, layer: str, question: str) -> str:
+    """按学生自己选的那一层重讲一遍，再把原题还给他。"""
+    d = deep_of(topic)
+    chain = " → ".join(str(c) for c in (d.get("chain") or []))
+    if lang() == "en":
+        info = _en_content(topic)
+        pts = [str(p) for p in list(info.get("points", []) or [])]
+        body = {
+            "1": f"Layer 1 · what it is: {pts[0] if pts else str(info.get('summary', ''))} "
+                 "Say it once in your own words, nothing else.",
+            "2": f"Layer 2 · the order: {chain}. Name the link you cannot carry on from.",
+            "3": f"Layer 3 · one worked case: {d.get('example', '')} Walk the same numbers yourself once.",
+        }.get(layer, "")
+        return ("**Prober · layer {0} re-explained**\n{1}\n\nNow answer the original question again: {2}"
+                .format(layer, body, question))
+    pts = [str(p) for p in list(TOPIC_KEYPOINTS.get(topic, []) or [])]
+    body = {
+        "1": "第 1 层 · 它是什么：{}。先用你自己的话把它说一遍，别的先不管。".format(
+            pts[0] if pts else str(TOPIC_NOTES.get(topic, ""))),
+        "2": "第 2 层 · 它的顺序：{}。指出哪一步你接不下去。".format(
+            chain or str(TOPIC_NOTES.get(topic, ""))),
+        "3": "第 3 层 · 跟算一遍：{}。把同样的数自己走一遍，再回来回答。".format(d.get("example", "")),
+    }.get(layer, "")
+    return ("**追问员 · 按第 {} 层重讲**\n{}\n\n讲完了，把刚才那道题再答一次：{}"
+            .format(layer, body, question))
+
+
+def qa_check_turn(topic: str, answer: str, passed: bool, feedback: str, question: str,
+                  ref: str, tries: int = 0) -> str:
+    """判卷员判分；通过就交给总结员收尾，未通过就交给追问员问卡点。"""
+    body = deep_verify_reply(topic, answer, passed, feedback, question, ref)
+    out = [qa_role_line("check"), body]
+    if passed:
+        out += [
+            "",
+            qa_role_line("wrap"),
+            qa_summary(topic),
+            "",
+            tr("想接着问别的，直接发消息；想留在这一块，就说「再来一题」。",
+               "Ask about anything else, or say “one more question” to stay on this node."),
+        ]
+    else:
+        out += ["", qa_role_line("probe"), qa_probe_ask(topic, tries)]
+    return "\n".join(out)
 
 
 def _brief_point(text: str, n: int = 18) -> str:
@@ -27376,8 +27635,15 @@ if st.session_state.view == "student":
             if ctx["stage"] in (3, 4, 5) and ctx["question"] and looks_like_new_question(user_input):
                 ctx.update({"stage": 0, "topic": "", "question": "", "tries": 0})
 
+            # 追问员问完「卡在哪一层」后，学生回一个编号就不再判卷，改为按那一层重讲
+            _probe_pick = qa_probe_pick(user_input, ctx)
+            if _probe_pick and ctx.get("topic"):
+                reply = qa_probe_reply(ctx["topic"], _probe_pick, ctx.get("question", ""))
+                msgs.append({"role": "assistant", "content": reply})
+                ctx["probe"] = False
+                log_record("追问答疑", ctx["topic"], user_input, "待跟踪")
             # 只有已经提出过引导问题（第 3 步）之后，学生的回答才进入理解验证
-            if ctx["stage"] in (3, 4, 5) and ctx["question"]:
+            elif ctx["stage"] in (3, 4, 5) and ctx["question"]:
                 # 第 4 步：理解验证（本地严格判定为准，大模型只能补充理由或降级）
                 ctx["stage"] = 4
                 with st.spinner(tr("学伴正在验证你的理解...", "The companion is checking your understanding...")):
@@ -27470,7 +27736,7 @@ if st.session_state.view == "student":
                             ),
                         )
                     if passed:
-                        reply = deep_verify_reply(topic_now, user_input, True, feedback, ctx["question"], ref)
+                        reply = qa_check_turn(topic_now, user_input, True, feedback, ctx["question"], ref, _tries_now)
                         ctx.update({"stage": 6, "tries": 0})
                         log_record("理解验证", topic_now, user_input, "通过")
                         log_verify_event(topic_now, user_input, _cov_obs, True, _tries_now, ctx["question"])
@@ -27478,8 +27744,9 @@ if st.session_state.view == "student":
                                      hint=min(_tries_now, 3))
                     else:
                         ctx["tries"] = _tries_now + 1
-                        reply = deep_verify_reply(topic_now, user_input, False, feedback, ctx["question"], ref)
+                        reply = qa_check_turn(topic_now, user_input, False, feedback, ctx["question"], ref, _tries_now)
                         ctx["stage"] = 5
+                        ctx["probe"] = True
                         log_record("理解验证", topic_now, user_input, "未通过")
                         log_verify_event(topic_now, user_input, _cov_obs, False, _tries_now, ctx["question"])
                         evidence_log(plkt_node_of_topic(topic_now), "T1", "文本要件", user_input, False,
@@ -27502,7 +27769,7 @@ if st.session_state.view == "student":
                     if seeking:
                         log_record("代答拦截", topic_now, user_input, "已拦截")
                     focus = focus_answer_from_chunk(user_input, ref_idx, topic_now)
-                    reply, ask = deep_guide_reply(
+                    reply, ask = qa_guide_turn(
                         topic_now, level, diag_text, seeking, guide, ref,
                         question=user_input, focus=focus,
                     )
@@ -27539,7 +27806,11 @@ if st.session_state.view == "student":
                                 + '</div><div class="answer-hl-b">' + _hl_body + "</div></div>",
                                 unsafe_allow_html=True,
                             )
-                        _box.write(msg["content"])
+                        if msg["role"] == "assistant":
+                            # 深度讲解里的矩阵已改成分行 HTML，需要放开 HTML 渲染；学生原话仍按纯文本输出
+                            _box.markdown(str(msg["content"]), unsafe_allow_html=True)
+                        else:
+                            _box.write(msg["content"])
                         # 回答引用了资料块时，就地展开原文，学生可直接对照讲义
                         _ci = msg.get("chunk")
                         _chunks = st.session_state.get("chunks", [])
