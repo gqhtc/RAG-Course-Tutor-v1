@@ -9760,6 +9760,11 @@ MAS_RELIAB_MAX_STEPS = 24    # 可靠度自评最多回放多少步，避免长�
 MAS_RELIAB_HORIZON = 3      # 监督窗口：top-1 命中「接下来三条作答里的答错节点」即算命中
 MAS_DIS_GATE = 0.55          # 熵闸门：只作辅助判据与展示，主判据是「领先者票占比」
 MAS_NO_MAJORITY = 0.50       # 领先者票占比不超过该值即视为「没有多数」，直接进保守模式
+MAS_MARGIN_DELTA = 0.25      # 决策边际阈值 δ（相对口径）：领先者只比第二名高 δ 以内即判「不稳定」
+MAS_SIM_STUDENTS = 9        # 算法自检的合成学生数：每个学生是一个决策点
+MAS_SIM_ITEMS = 2           # 每节点题量，与实验十二的「2 题/节点」口径一致
+MAS_SIM_SEED = 2026         # 合成数据的随机种子，保证同一台机器上结果可复核
+MAS_MARGIN_KEY = "mas_margin_delta"   # 会话里保存「自检标定出的 δ」的键
 MAS_RELIAB_SHRINK = 4.0      # 可靠度向先验收缩：有效步数 <4 时基本停在先验
 MAS_TOPK = 3                 # 每个智能体提交的候选数
 MAS_CONSENSUS_MIN = 2        # 保守模式要求的最少共同提名数
@@ -9791,17 +9796,37 @@ def mas_prior_reliability() -> dict:
     return {a: MAS_RELIAB_PRIOR for a in MAS_AGENT_ORDER}
 
 
+def mas_margin_delta() -> float:
+    """决策边际阈值 δ：优先用教师端「算法自检」在合成学生上标定出的值，没有标定就退回常量。
+
+    为什么要有它：熵与票占比看的是「几家选了同一块」，看不出「第一名的分数只比第二名高
+    0.003」这种咬得极紧的局面——而那正是排序最可能被噪声翻掉的地方。δ 因此不是手调的
+    魔法数，而是由 mas_simulate 用「合议没比基线好」的那批决策标定出来的切点。
+    """
+    try:
+        raw = st.session_state.get(MAS_MARGIN_KEY)
+    except Exception:
+        raw = None
+    try:
+        val = float(raw)
+    except Exception:
+        return MAS_MARGIN_DELTA
+    return val if 0.0 <= val < 1.0 else MAS_MARGIN_DELTA
+
+
 def mas_mode_label(mode: str) -> str:
     """仲裁模式的中英显示。"""
     zh = {
         "fast": "意见一致 · 直接定",
         "conservative": "意见不一 · 走保守方案",
+        "near": "分差过近 · 按保守方案读",
         "fallback": "没有共识 · 只给保守建议",
         "blocked": "没有可用候选",
     }
     en = {
         "fast": "agreed · direct pick",
         "conservative": "split · safer plan",
+        "near": "too close to call · safer plan",
         "fallback": "no consensus · safer plan only",
         "blocked": "no usable candidate",
     }
@@ -10088,11 +10113,12 @@ def capa_scores(proposals: dict, reliability: dict = None, transform: str = "raw
     return acc, voters
 
 
-def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_DIS_GATE) -> dict:
-    """CAPA 仲裁：资格审定 → 广度归一打分 → 无多数/高熵降级 → 标度稳健性检查。
+def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_DIS_GATE,
+                   delta: float = None) -> dict:
+    """CAPA 仲裁：资格审定 → 广度归一打分 → 无多数/高熵/边际过近降级 → 标度稳健性检查。
 
     返回 rows（含资格）、pick（可能为空）、disagreement、mode（fast/conservative/fallback/blocked）、
-    top1、agents、leader_share、stability、veto。
+    top1、agents、leader_share、margin（第一、二名分差）、delta（边际阈值）、near_tie、stability、veto。
     """
     rel = dict(reliability or mas_prior_reliability())
     score, voters = capa_scores(proposals, rel, "raw")
@@ -10145,9 +10171,9 @@ def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_
             leader = max(ps)
     # 主判据：领先者拿不到过半票，就说明没有多数（2 票对 2 票在此触发）
     no_majority = len(voters) >= 3 and len(votes) >= 2 and leader <= MAS_NO_MAJORITY + 1e-9
-    mode = "conservative" if (no_majority or dis >= gate) else "fast"
     rows.sort(key=lambda r: (not r["eligible"], -r["score"], r["node"]))
     eligible = [r for r in rows if r["eligible"]]
+    _delta = mas_margin_delta() if delta is None else max(0.0, float(delta))
     if not eligible:
         return {
             "rows": rows,
@@ -10157,11 +10183,32 @@ def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_
             "top1": top1,
             "agents": voters,
             "leader_share": leader,
+            "margin": 0.0,
+            "rel_margin": 0.0,
+            "delta": _delta,
+            "near_tie": False,
             "stability": {"stable": True, "variants": {}},
             "veto": sorted(veto),
         }
+    # 决策边际：第一、二名的分差。分差小时谁领先基本由噪声决定，票占比与熵都看不出来，
+    # 这时应当降级成保守方案，而不是假装已经定下来。
+    # 用相对口径 m=(S1−S2)/S1：四家收益量纲本来不可比，绝对阈值换个数据尺度就失效，
+    # 相对口径与标度无关，才能从合成学生迁移到真实班级。δ 由 mas_simulate 标定。
+    _s1 = float(eligible[0]["score"])
+    _s2 = float(eligible[1]["score"]) if len(eligible) > 1 else 0.0
+    margin = max(0.0, _s1 - _s2)
+    rel_margin = (margin / _s1) if _s1 > 1e-9 else 0.0
+    near_tie = rel_margin < _delta
+    if no_majority or dis >= gate:
+        mode = "conservative"
+    elif near_tie:
+        # 票一致、但融合分咬得太紧：不叫「意见不一」，如实叫「分差过近」，
+        # 同样要求至少两家提名，避免把一次并列当成定论。
+        mode = "near"
+    else:
+        mode = "fast"
     pick = eligible[0]["node"]
-    if mode == "conservative":
+    if mode in ("conservative", "near"):
         solid = [r for r in eligible if r["support"] >= MAS_CONSENSUS_MIN]
         if solid:
             pick = max(solid, key=lambda r: (r["score"], r["support"]))["node"]
@@ -10181,6 +10228,10 @@ def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_
         "top1": top1,
         "agents": voters,
         "leader_share": leader,
+        "margin": margin,
+        "rel_margin": rel_margin,
+        "delta": _delta,
+        "near_tie": near_tie,
         "stability": {"stable": len(set(variants.values())) == 1, "variants": variants},
         "veto": sorted(veto),
     }
@@ -10201,7 +10252,7 @@ def mas_shrink_reliability(reliability: dict, steps: int, k: float = MAS_RELIAB_
 
 
 def mas_decide(events: list, dag: dict, frame=None, reliability: dict = None,
-               gate: float = MAS_DIS_GATE) -> dict:
+               gate: float = MAS_DIS_GATE, delta: float = None) -> dict:
     """一次完整的 CAPA 决策：后验 → 四智能体提案 → 仲裁。
     reliability 传 None 时自动回放时间线估计可靠度并按有效步数收缩；传 dict 则跳过回放（更快）。"""
     eps = events or []
@@ -10214,9 +10265,303 @@ def mas_decide(events: list, dag: dict, frame=None, reliability: dict = None,
         rel = mas_shrink_reliability(raw_rel, steps)
     else:
         rel, steps = dict(reliability), 0
-    arb = capa_arbitrate(props, rel, gate)
+    arb = capa_arbitrate(props, rel, gate, delta)
     arb.update({"proposals": props, "reliability": rel, "reliab_steps": steps, "post": post})
     return arb
+
+
+def mas_sim_truth(rng, dag: dict) -> dict:
+    """造一个「真值已知」的合成学生：沿先修链生成各节点掌握度。
+
+    子节点的真值不会大幅超过它最弱的先修，否则「先修顺序」这条先验就不成立。
+    """
+    truth = {}
+    for node in _plkt_topo(dag):
+        parents = [p for p in (dag.get(node) or []) if p in dag]
+        val = float(rng.uniform(0.30, 0.90))
+        if parents:
+            val = min(val, min(truth[p] for p in parents) + float(rng.uniform(-0.05, 0.15)))
+        truth[node] = max(0.05, min(0.95, val))
+    return truth
+
+
+def mas_sim_events(truth: dict, dag: dict, rng, items: int = MAS_SIM_ITEMS) -> list:
+    """按 3PL 口径为给定真值生成一份作答：p = guess + (1−guess−slip)·真值，2 题/节点。"""
+    events = []
+    for node in _plkt_topo(dag):
+        p_ok = PLKT_GUESS + (1.0 - PLKT_GUESS - PLKT_SLIP) * truth[node]
+        for _ in range(max(1, int(items))):
+            events.append((node, 1 if float(rng.random()) < p_ok else 0, "参数预测"))
+    return events
+
+
+def mas_simulate(course: str = "", n_students: int = MAS_SIM_STUDENTS,
+                 seed: int = MAS_SIM_SEED) -> dict:
+    """算法自检：在合成学生上比较合议、最上游薄弱节点基线、随机与打乱标签负对照。
+
+    尺子用 regret＝选中节点的真值掌握度 − 真正最弱节点的真值掌握度（越小越好），
+    即方法学评审建议的口径；再给配对差的最小可检测效应 MDE，说明「这次自检能分辨
+    多大的差别」。最后用「合议没比基线好」的决策标定决策边际阈值 δ（最大化平衡
+    准确率的切点），标定值由调用方写回会话。合成数据只验证内部自洽，不能替代
+    真实课堂的随机对照试验。
+    """
+    import random as _rnd
+
+    t0 = time.perf_counter()
+    dag, _dim = plkt_dag_for(course)
+    nodes = list(_plkt_topo(dag))
+    n = max(4, int(n_students))
+    rng = _rnd.Random(int(seed))
+    cases = []
+    for _i in range(n):
+        truth = mas_sim_truth(rng, dag)
+        events = mas_sim_events(truth, dag, rng)
+        post = plkt_posterior(events, dag)
+        props = mas_proposals(events, dag, post=post)
+        weak2 = set(sorted(nodes, key=lambda x: (truth[x], x))[:2])
+        oracle = min(nodes, key=lambda x: (truth[x], x))
+        roots = plkt_source_weak(post, dag, MAS_WEAK, 3)
+        base_pick = roots[0] if roots else min(nodes, key=lambda x: (post.get(x, 0.0), x))
+        top1 = {}
+        for a in ("diagnosis", "instruction", "planning"):
+            plist = props.get(a) or []
+            top1[a] = str(plist[0]["node"]) if plist else ""
+        cases.append({"truth": truth, "post": post, "props": props, "weak2": weak2,
+                      "oracle": oracle, "base": base_pick, "top1": top1})
+
+    # 自检用的可靠度：某家 top-1 落在「真实最弱两块」的比例，按有效步数向先验收缩。
+    # 这是样本内估计，只服务于负对照——真实系统里的 r 由 mas_reliability 回放得到。
+    voters = ["diagnosis", "instruction", "planning"]
+    rel = {}
+    for a in voters:
+        hit = sum(1 for c in cases if c["top1"].get(a) in c["weak2"]) / float(n)
+        rel[a] = max(0.05, min(0.98, MAS_RELIAB_PRIOR
+                                  + (hit - MAS_RELIAB_PRIOR) * n / (n + MAS_RELIAB_SHRINK)))
+    rel["audit"] = MAS_RELIAB_PRIOR
+    shuffled = {a: rel[voters[(i + 1) % len(voters)]] for i, a in enumerate(voters)}
+    shuffled["audit"] = MAS_RELIAB_PRIOR
+
+    def regret(pick, case):
+        if not pick or pick not in case["truth"]:
+            return 1.0
+        return max(0.0, float(case["truth"][pick]) - float(case["truth"][case["oracle"]]))
+
+    got = {"capa": [], "base": [], "random": [], "shuffle": []}
+    margins, flips, hit_capa, hit_base = [], [], 0, 0
+    for c in cases:
+        # delta=0 关掉边际闸门：自检要评的是「排序」，闸门本身单独评估
+        arb = capa_arbitrate(c["props"], rel, delta=0.0)
+        pick = str(arb.get("pick") or "")
+        c["lead"] = pick
+        c["rm"] = float(arb.get("rel_margin") or 0.0)
+        _solid = [r for r in arb["rows"]
+                  if r["eligible"] and int(r["support"]) >= MAS_CONSENSUS_MIN]
+        c["solid"] = (max(_solid, key=lambda r: (r["score"], r["support"]))["node"]
+                      if _solid else pick)
+        # 稳定性对照：同一个真值重抽一份同水平作答，重新合议一次，结论翻了就记一次。
+        # 这是「边际」真正代表的决策不确定性，比「平均 regret 会不会降」更贴近用途。
+        ev2 = mas_sim_events(c["truth"], dag, rng)
+        arb2 = capa_arbitrate(mas_proposals(ev2, dag), rel, delta=0.0)
+        flips.append(0 if str(arb2.get("pick") or "") == pick else 1)
+        got["capa"].append(regret(pick, c))
+        margins.append(float(arb.get("rel_margin") or 0.0))
+        hit_capa += 1 if pick in c["weak2"] else 0
+        got["base"].append(regret(c["base"], c))
+        hit_base += 1 if c["base"] in c["weak2"] else 0
+        pool = [x for x in nodes if c["post"].get(x, 1.0) < MAS_WEAK] or nodes
+        got["random"].append(regret(rng.choice(pool), c))
+        got["shuffle"].append(
+            regret(str(capa_arbitrate(c["props"], shuffled, delta=0.0).get("pick") or ""), c)
+        )
+
+    def _mean(vals):
+        return sum(vals) / float(len(vals)) if vals else 0.0
+
+    diffs = [b - a for a, b in zip(got["base"], got["capa"])]
+    md = _mean(diffs)
+    sd = (sum((d - md) ** 2 for d in diffs) / max(1, len(diffs) - 1)) ** 0.5
+    mde = 2.8 * sd / math.sqrt(max(1, len(diffs)))
+
+    # δ 标定：正类是「换一份同水平答卷结论就翻」的决策，负类是翻不了的那些。
+    # 边际越近越容易翻，所以在观测到的边际上扫切点，取平衡准确率最高的 δ；
+    # 同时不许阈值把过半决策都标成不稳定（那等于取消合议）。
+    cand = sorted({0.0} | {round(float(m), 4) for m in margins})
+    best_d, best_acc = 0.0, -1.0
+    for d in cand:
+        if d <= 0.0:
+            continue
+        if _mean([1.0 if c["rm"] < d else 0.0 for c in cases]) > 0.5:
+            break
+        pred = [1 if c["rm"] < d else 0 for c in cases]
+        tp = sum(1 for p_, y in zip(pred, flips) if p_ and y)
+        fn = sum(1 for p_, y in zip(pred, flips) if (not p_) and y)
+        tn = sum(1 for p_, y in zip(pred, flips) if (not p_) and (not y))
+        fp = sum(1 for p_, y in zip(pred, flips) if p_ and (not y))
+        tpr = tp / float(tp + fn) if (tp + fn) else 0.0
+        tnr = tn / float(tn + fp) if (tn + fp) else 0.0
+        acc = 0.5 * (tpr + tnr)
+        if acc > best_acc + 1e-12:
+            best_acc, best_d = acc, float(d)
+    delta = best_d
+    return {
+        "course": str(course or ""),
+        "n_students": n,
+        "n_nodes": len(nodes),
+        "items": int(MAS_SIM_ITEMS),
+        "seed": int(seed),
+        "regret": {k: _mean(v) for k, v in got.items()},
+        "diff": _mean(got["base"]) - _mean(got["capa"]),
+        "mde": mde,
+        "sd": sd,
+        "hit": {"capa": hit_capa / float(n), "base": hit_base / float(n)},
+        "delta": delta,
+        "delta_rule": "calibrated" if delta > 0.0 else "off",
+        "delta_acc": best_acc,
+        "flip_share": _mean([float(y) for y in flips]),
+        "flag_share": _mean([1.0 if m < delta else 0.0 for m in margins]),
+        "ms": (time.perf_counter() - t0) * 1000.0,
+    }
+
+
+def render_mas_selfcheck(course: str) -> None:
+    """教师端「算法自检」：合成学生 + 基线 + 负对照 + 决策边际标定，结论好坏都照实写。"""
+    with st.expander(tr("算法自检：合议真的比基线更准吗（合成学生，可重复跑）",
+                        "Self-check: does the panel beat the baseline (synthetic, rerunnable)")):
+        st.markdown(
+            '<div class="advice-meta">'
+            + tr(
+                "做法：按先修图生成一批「真值已知」的合成学生（每人每节点 2 题），用同一套代码做合议，"
+                "看它选中的节点离真正最弱的那块差多少（regret，越小越好）。对照组有三个："
+                "最上游薄弱节点基线、随机薄弱节点、把智能体标签打乱的负对照。"
+                "决策边际阈值 δ 不靠手调：同一个真值重抽一份同水平答卷，重新合议，"
+                "结论会翻的那些决策就是「不稳定」，按它们标定 δ。"
+                "合成数据只能验证内部自洽，不能替代真实课堂的随机对照试验。",
+                "Method: generate synthetic students whose true mastery is known (two items per node), run the "
+                "same arbitration code on them, and measure how far the chosen node sits from the truly weakest "
+                "one (regret, lower is better). Controls: the most-upstream weak-node baseline, a random weak "
+                "node, and a negative control that shuffles the agent labels. The decision-margin threshold "
+                "is not hand-tuned: each synthetic student gets a second, equally able response set and the "
+                "panel is rerun, so decisions that flip are the unstable ones used to calibrate it. "
+                "Synthetic data checks internal consistency only; it cannot replace a randomised trial.",
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        if st.button(tr("跑一遍自检（合成学生）", "Run the self-check (synthetic students)"),
+                     key=f"mas_sim_run_{course}"):
+            run = mas_simulate(course)
+            st.session_state["mas_sim_result"] = run
+            st.session_state[MAS_MARGIN_KEY] = float(run["delta"])
+        res = st.session_state.get("mas_sim_result")
+        if not res or str(res.get("course")) != str(course or ""):
+            st.markdown(
+                '<div class="advice-meta">'
+                + tr("还没有跑过自检；点上面的按钮，一秒内出结果。",
+                     "No run yet. Press the button above; it finishes in about a second.")
+                + "</div>",
+                unsafe_allow_html=True,
+            )
+            return
+        rg = res["regret"]
+        n_pt = int(res["n_students"])
+        flag_pct = float(res["flag_share"]) * 100.0
+        note_mde = tr(f"这个样本量能分辨的最小差值（{n_pt} 个决策点）",
+                      f"smallest gap this sample can resolve ({n_pt} decision points)")
+        note_delta = tr(f"会标为「不稳定」的决策占 {flag_pct:.0f}%，下一轮刷新起生效",
+                        f"{flag_pct:.0f}% of decisions would be flagged unstable; takes effect on the next rerun")
+        st.markdown(
+            '<div class="gd-kpi-grid">'
+            f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("合议的平均 regret", "Mean regret of the panel")}</div>'
+            f'<div class="gd-kpi-val">{rg["capa"]:.3f}</div>'
+            f'<div class="gd-kpi-note">{tr("基线 ", "baseline ")}{rg["base"]:.3f}{tr("，越小越接近真正最弱的那块", "; lower sits closer to the truly weakest node")}</div></div>'
+            f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("比基线好多少", "Gain over the baseline")}</div>'
+            f'<div class="gd-kpi-val">{res["diff"]:+.3f}</div>'
+            f'<div class="gd-kpi-note">{tr("正数才是合议更准", "positive means the panel is closer")}</div></div>'
+            f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("最小可检测效应", "Minimum detectable effect")}</div>'
+            f'<div class="gd-kpi-val">{res["mde"]:.3f}</div>'
+            f'<div class="gd-kpi-note">{note_mde}</div></div>'
+            f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("标定出的决策边际 δ（相对）", "Calibrated margin delta (relative)")}</div>'
+            f'<div class="gd-kpi-val">{res["delta"]:.3f}</div>'
+            f'<div class="gd-kpi-note">{note_delta}</div></div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        tbl = pd.DataFrame(
+            [
+                {tr("策略", "Policy"): tr("合议（CAPA）", "Panel (CAPA)"),
+                 tr("平均 regret", "Mean regret"): round(rg["capa"], 3),
+                 tr("命中真实最弱两块", "Hits the weakest two"): f'{res["hit"]["capa"] * 100:.0f}%'},
+                {tr("策略", "Policy"): tr("最上游薄弱节点基线", "Most-upstream weak-node baseline"),
+                 tr("平均 regret", "Mean regret"): round(rg["base"], 3),
+                 tr("命中真实最弱两块", "Hits the weakest two"): f'{res["hit"]["base"] * 100:.0f}%'},
+                {tr("策略", "Policy"): tr("随机薄弱节点", "Random weak node"),
+                 tr("平均 regret", "Mean regret"): round(rg["random"], 3),
+                 tr("命中真实最弱两块", "Hits the weakest two"): "—"},
+                {tr("策略", "Policy"): tr("负对照：打乱智能体标签", "Negative control: shuffled labels"),
+                 tr("平均 regret", "Mean regret"): round(rg["shuffle"], 3),
+                 tr("命中真实最弱两块", "Hits the weakest two"): "—"},
+            ]
+        )
+        st.dataframe(tbl, hide_index=True, width="stretch")
+        meta_txt = tr(
+            f"本次：合成学生 {n_pt} 个、每节点 {int(res['items'])} 题、{int(res['n_nodes'])} 个知识点、"
+            f"随机种子 {int(res['seed'])}、耗时 {float(res['ms']):.0f} ms；种子固定，同一台机器上重复跑结果一致。",
+            f"This run: {n_pt} synthetic students, {int(res['items'])} items per node, "
+            f"{int(res['n_nodes'])} nodes, seed {int(res['seed'])}, {float(res['ms']):.0f} ms. The seed is "
+            "fixed, so repeated runs on the same machine give the same result.",
+        )
+        st.markdown('<div class="advice-meta">' + meta_txt + "</div>", unsafe_allow_html=True)
+        diff_v, mde_v = float(res["diff"]), float(res["mde"])
+        if diff_v > max(0.0, mde_v):
+            notice(
+                tr(
+                    f"结论：在这批合成学生上，合议比基线准 {diff_v:.3f}，超过最小可检测效应 {mde_v:.3f}，"
+                    "差距能被这个样本量分辨出来。这仍只是内部自洽检查，真实课堂上是否更准要按学生做 AB 对照。",
+                    f"Verdict: on these synthetic students the panel is {diff_v:.3f} closer than the baseline, "
+                    f"above the minimum detectable effect of {mde_v:.3f}, so this sample can resolve the gap. It "
+                    "is still only an internal consistency check; whether it wins in a real class needs a "
+                    "student-level AB comparison.",
+                ),
+                "info",
+            )
+        elif diff_v > 1e-9:
+            notice(
+                tr(
+                    f"结论：合议比基线好 {diff_v:.3f}，但小于最小可检测效应 {mde_v:.3f}——这个样本量分辨不出"
+                    "两者差别，不能说合议更准。",
+                    f"Verdict: the panel is {diff_v:.3f} closer than the baseline, but below the minimum "
+                    f"detectable effect of {mde_v:.3f}. This sample cannot separate the two, so no claim of "
+                    "being better.",
+                ),
+                "info",
+            )
+        else:
+            notice(
+                tr(
+                    f"结论：合议没有好过基线（差值 {diff_v:+.3f}）。别把它当更优解，它只是把四个角度摊开、"
+                    "可复核的排序；下一步应当先补题、补测，再回来复核。",
+                    f"Verdict: the panel does not beat the baseline (gap {diff_v:+.3f}). Do not read it as the "
+                    "better policy; it only lays the four angles out for checking. Add items and evidence first, "
+                    "then rerun this check.",
+                ),
+                "warn",
+            )
+        neg_v = float(rg["shuffle"]) - float(rg["capa"])
+        neg_txt = tr(
+            f"负对照：把三家智能体的历史准头打乱后，平均 regret 变成 {rg['shuffle']:.3f}"
+            f"（真实为 {rg['capa']:.3f}，相差 {neg_v:+.3f}）。"
+            + ("两者接近，说明可靠度加权没有在起区分作用，排序主要由先修顺序与先验撑着。"
+               if abs(neg_v) < max(1e-9, mde_v)
+               else "两者分得开，说明可靠度加权确实在改变结论——但方向对不对仍要靠真实数据检验。"),
+            "Negative control: shuffling which agent owns which track record gives a mean regret of "
+            f"{rg['shuffle']:.3f} against {rg['capa']:.3f} for the real one ({neg_v:+.3f}). "
+            + ("The two are close, so the reliability weighting is not doing the separating work; the ordering "
+               "is carried by the prerequisite order and the prior."
+               if abs(neg_v) < max(1e-9, mde_v)
+               else "They are clearly apart, so the reliability weighting does change the outcome; whether in "
+                    "the right direction still needs real data."),
+        )
+        st.markdown('<div class="advice-meta">' + neg_txt + "</div>", unsafe_allow_html=True)
 
 
 def render_mas_panel(res: dict, scope: str = "student") -> None:
@@ -10300,6 +10645,36 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
             "agents have been right more often. The audit agent does one job only — deciding whether an item can "
             "tell who knows from who does not — and a leader without over half of the vote weight falls back to "
             "the safer plan. Every row below says who nominated what and why.",
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    # ---------- 决策边际：这一轮是「定下来了」还是「两家咬得很紧」 ----------
+    _mg = float(res.get("rel_margin") or 0.0) * 100.0
+    _dl_raw = res.get("delta")
+    _dl = (MAS_MARGIN_DELTA if _dl_raw is None else float(_dl_raw)) * 100.0
+    _calibrated = st.session_state.get(MAS_MARGIN_KEY) is not None
+    _src_zh = "由合成学生自检标定" if _calibrated else "默认值，可在教师端「算法自检」按数据标定"
+    _src_en = ("calibrated on synthetic students" if _calibrated
+               else "default value; the teacher-side self-check can calibrate it")
+    if _dl <= 0.0:
+        _tail_zh = "自检没有找到值得加严的阈值，本次不额外限制，排序按合议结论读。"
+        _tail_en = ("the self-check found no threshold worth tightening, so no extra restriction applies; "
+                    "read the ordering as the panel's conclusion.")
+    elif bool(res.get("near_tie")):
+        _tail_zh = "低于阈值，本次按「不稳定」并入保守方案，别把这次排序当成定论。"
+        _tail_en = ("below it, so this round is treated as unstable and falls back to the safer plan; do not "
+                    "read the ordering as final.")
+    else:
+        _tail_zh = "高于阈值，本次排序可以按定论读。"
+        _tail_en = "above it, so this ordering can be read as final."
+    st.markdown(
+        '<div class="advice-meta">'
+        + tr(
+            f"决策边际：领先者只比第二名高 {_mg:.0f}%，判定阈值 {_dl:.0f}%（{_src_zh}）——" + _tail_zh,
+            f"Decision margin: the leader is only {_mg:.0f}% above the runner-up against a threshold of "
+            f"{_dl:.0f}% ({_src_en}) — " + _tail_en,
         )
         + "</div>",
         unsafe_allow_html=True,
@@ -10407,7 +10782,8 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
                 "③ 资格：审核判为无效题的节点直接出局，不再用「u=0 进分母 + 再乘系数」的双重折减；"
                 "全部出局时输出「无可用候选」并提示改题，而不是退回被否决的节点。"
                 "④ 分歧：票权为 r_i×c_i，领先者票占比 ≤0.5 即视为没有多数（2 票对 2 票在此触发），"
-                "熵 dis=H/logK 只作辅助与展示。"
+                "熵 dis=H/logK 只作辅助与展示；另有决策边际判据——领先者只比第二名高 δ（相对口径）以内同样判「不稳定」，"
+                "δ 由教师端「算法自检」在合成学生上标定。"
                 "⑤ 可靠度：r_i←(1−0.2)r_i+0.2·1[top-1 命中接下来三条作答里的答错节点]；"
                 "未测=缺失不更新，命中记 1、测了且对记 0；有效步数 <4 时向先验 0.7 收缩。"
                 "⑥ 稳健性：同时用原值、按家归一、按家分位三种收益刻度重算，三者结论一致才标为稳健，"
@@ -10425,7 +10801,9 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
                 "③ Eligibility: nodes judged unusable are removed outright, with no double discount; if nothing is "
                 "left the page says there is no eligible candidate instead of silently returning a rejected node. "
                 "④ Disagreement: votes weigh r_i×c_i, and a leader share of 0.5 or less counts as no majority (this is "
-                "where a 2-2 split triggers); entropy H/log K is only auxiliary and shown for reference. "
+                "where a 2-2 split triggers); entropy H/log K is only auxiliary. A relative decision margin is also used: "
+                "a leader less than delta (as a share of its own score) above the runner-up counts as unstable, "
+                "with delta calibrated on synthetic students in the teacher-side self-check. "
                 "⑤ Reliability: r_i←(1−0.2)r_i+0.2·1[top-1 hits a node answered wrongly within the next three "
                 "responses]; untested nodes count as missing and leave r untouched; fewer than four effective steps "
                 "are shrunk back toward the 0.7 prior. "
@@ -10598,6 +10976,7 @@ def render_mas_board(roster: list, course: str) -> None:
         unsafe_allow_html=True,
     )
     render_mas_panel(res, scope="class")
+    render_mas_selfcheck(course)
 
 
 def lab_probe_candidates(algo: str, k: int, low: int, high: int, thresh: int) -> list:
