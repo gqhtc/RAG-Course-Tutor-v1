@@ -4649,6 +4649,16 @@ SECTION_EN = {
         "Turn any course material into chapters and knowledge points, write them into topics.json and take "
         "effect immediately — switch courses live without touching a line of code.",
     ),
+    "协同决策台": (
+        "Joint Decision Desk",
+        "Four agents - diagnosis, instruction, audit and planning - each nominate a node, an auditor can veto, and "
+        "an arbitration step merges them by reliability-weighted confidence so every pick comes with a reason.",
+    ),
+    "课堂协同决策": (
+        "Class Joint Decision",
+        "Four agents nominate, audit can veto, and a disagreement gate downgrades the decision to a conservative "
+        "consensus - the next topic to fix becomes auditable instead of a gut call.",
+    ),
     "我的数据": (
         "My Data",
         "Every learning record you generate can be reviewed and cleared by yourself; only essential fields "
@@ -9642,6 +9652,698 @@ LAB_PROBE_NODE = {
     "Sobel 边缘": "梯度与 Sobel",
     "阈值分割": "全局阈值与 Otsu",
 }
+
+
+# ================= 3.5.8 MAS：多智能体协同决策（CAPA） =================
+# 老师提的「多智能体协同」，这里不做「多问几个模型再投票」的壳子，而是把已有的四把尺子
+# 拆成四个各管一段的智能体，再用一个可解释的仲裁器合并：
+#   诊断智能体（diagnosis）：看 PLKT 后验，回答「哪个节点缺口最大」；
+#   教学智能体（instruction）：看 Fisher 信息量，回答「考哪个节点最能收窄估计」；
+#   审核智能体（audit）：看区分度与样本量，回答「这条证据能不能用」，可否决；
+#   规划智能体（planning）：看先修图就绪度，回答「先修没打牢，还轮不到它」。
+# 算法命名 CAPA（Confidence-Aware Priority Arbitration，置信度感知优先级仲裁），三个要点：
+#   1) 融合用「可靠度 × 置信度」加权的均值 S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a)。
+#      不用等权投票：审核智能体样本不足时本不该上桌，诊断智能体 1 条证据就敢说话，
+#      等权会让「敢说话但没把握」的压过「有把握但不说话」的。
+#      也不用加权求和：四类收益（缺口、信息量、可用性、就绪度）量纲不同，
+#      求和等于默认一组不可辨识的换算系数；加权均值只要求各自归一到 [0,1]。
+#   2) 分歧闸门：dis = H(p)/log K，p 为各智能体首选节点的票占比，H 为香农熵。
+#      dis > 0.55 时降级为「保守一致模式」，只采纳 ≥2 个智能体共同提名且未被审核否决的节点；
+#      一个都凑不出时退回单点最高分，并显式标注「无共识」，不假装一致。
+#   3) 可靠度在线更新：把该生的作答时间线当监督信号，
+#      r_i ← (1−α)·r_i + α·1[智能体 i 的 top-1 命中下一个实际作答节点]，α=0.2，先验 0.7。
+#      可靠度随证据积累改变仲裁权重，这是本模块与静态打分排序的区别。
+# 失效边界（必须写明）：证据密度 <2 题/节点时，诊断与教学的置信度都被压到 0.5 以下，
+# 此时 CAPA 与「最上游薄弱节点」基线接近，只能当排序参考，不能当诊断结论；
+# 审核智能体在样本 <12 人时不判区分度（见 ITEM_DISC_MIN_N），故其否决只在班级层面生效。
+
+MAS_RELIAB_PRIOR = 0.70      # 可靠度先验：没有历史时四个智能体等信
+MAS_RELIAB_ALPHA = 0.20      # EMA 步长，越大越看重最近一步
+MAS_RELIAB_MAX_STEPS = 24    # 可靠度自评最多回放多少步，避免长历史拖慢页面
+MAS_RELIAB_HORIZON = 3      # 监督窗口：top-1 命中「接下来三条作答里的答错节点」即算命中
+MAS_VETO_FACTOR = 0.35       # 审核否决后的分数折减系数
+MAS_DIS_GATE = 0.55          # 分歧闸门，超过即降级为保守一致模式
+MAS_TOPK = 3                 # 每个智能体提交的候选数
+MAS_CONSENSUS_MIN = 2        # 保守模式要求的最少共同提名数
+MAS_CONF_SAT = 2.0           # 诊断置信度饱和：c = n/(n+2)
+MAS_CONF_K = 4.0             # 教学置信度饱和：与 SHRINK_K 同一口径（4 条证据才半信）
+MAS_WEAK = 0.60              # 与 PLKT 根因口径一致：掌握 <0.60 视为未达标
+MAS_AGENT_ORDER = ("diagnosis", "instruction", "audit", "planning")
+MAS_AGENT_ZH = {
+    "diagnosis": "诊断智能体",
+    "instruction": "教学智能体",
+    "audit": "审核智能体",
+    "planning": "规划智能体",
+}
+MAS_AGENT_EN = {
+    "diagnosis": "Diagnosis",
+    "instruction": "Instruction",
+    "audit": "Audit",
+    "planning": "Planning",
+}
+
+
+def mas_agent_name(agent: str) -> str:
+    """智能体名称的中英显示：内部键始终是英文，界面按语言取文案。"""
+    return tr(MAS_AGENT_ZH.get(agent, agent), MAS_AGENT_EN.get(agent, agent))
+
+
+def mas_prior_reliability() -> dict:
+    """未做可靠度自评时的先验可靠度（四个智能体等信）。"""
+    return {a: MAS_RELIAB_PRIOR for a in MAS_AGENT_ORDER}
+
+
+def mas_mode_label(mode: str) -> str:
+    """仲裁模式的中英显示。"""
+    zh = {
+        "fast": "快速模式",
+        "conservative": "保守一致模式",
+        "fallback": "保守模式·无共识",
+    }
+    en = {
+        "fast": "Fast mode",
+        "conservative": "Conservative consensus",
+        "fallback": "Conservative, no consensus",
+    }
+    return tr(zh.get(mode, mode), en.get(mode, mode))
+
+
+def mas_events_frame(events: list, sid: str = "__mas__") -> pd.DataFrame:
+    """把 (节点, 0/1, 通道) 事件还原成最小 DataFrame，
+    好让 item_difficulty / item_discrimination 这套已有标定代码直接复用，不另写一套。"""
+    return pd.DataFrame(
+        [
+            {
+                "学号": sid,
+                "知识点": str(e[0]),
+                "对错": "对" if e[1] else "错",
+                "通道": str(e[2]) if len(e) > 2 else "",
+                "尝试序号": 1,
+            }
+            for e in (events or [])
+        ]
+    )
+
+
+def mas_proposals(events: list, dag: dict, post: dict = None, frame=None) -> dict:
+    """四个智能体各出一份提案，互不共享中间量。
+
+    返回 {agent: [ {node, conf, util, why_zh, why_en, veto}, ... ]}，每个列表按 conf×util 降序、截断到 MAS_TOPK。
+    conf ∈ [0,1] 是「我对这个判断有多确定」，util ∈ [0,1] 是「先处理它能带来多少收益」——
+    两者分开，是因为「确定但没用」和「有用但没把握」在仲裁里应该是两种命运。
+    """
+    props = {a: [] for a in MAS_AGENT_ORDER}
+    if not events or not dag:
+        return props
+    if post is None:
+        post = plkt_posterior(events, dag)
+    if frame is None:
+        frame = mas_events_frame(events)
+    # 每个节点被观测了几次：既是置信度的依据，也是「未测节点不参与诊断」的凭据
+    meas = {}
+    for e in events:
+        nd = str(e[0])
+        meas[nd] = meas.get(nd, 0) + 1
+
+    # ---------- 1. 诊断智能体：已测节点里缺口最大的 ----------
+    for nd, cnt in meas.items():
+        if nd not in post:
+            continue
+        gap = max(0.0, min(1.0, 1.0 - float(post[nd])))
+        props["diagnosis"].append(
+            {
+                "node": nd,
+                "conf": cnt / (cnt + MAS_CONF_SAT),
+                "util": gap,
+                "why_zh": f"掌握度 {post[nd] * 100:.0f}%，缺口 {gap * 100:.0f}%，{cnt} 条证据",
+                "why_en": f"mastery {post[nd] * 100:.0f}%, gap {gap * 100:.0f}%, {cnt} evidence rows",
+                "veto": False,
+            }
+        )
+
+    # ---------- 2. 教学智能体：Fisher 信息量最大（最能把估计收窄） ----------
+    params = item_difficulty(frame)
+    infos = {}
+    for nd, pm in params.items():
+        if nd in post:
+            infos[nd] = item_information(float(post[nd]), pm["b"], pm["a"])
+    mx = max(infos.values()) if infos else 0.0
+    for nd, info in infos.items():
+        cnt = max(1, int(params[nd].get("n") or meas.get(nd, 1)))
+        props["instruction"].append(
+            {
+                "node": nd,
+                "conf": cnt / (cnt + MAS_CONF_K),
+                "util": (info / mx) if mx > 0 else 0.0,
+                "why_zh": f"信息量 I={info:.3f}（b={params[nd]['b']:+.2f}，a={params[nd]['a']:.1f}）",
+                "why_en": f"information I={info:.3f} (b={params[nd]['b']:+.2f}, a={params[nd]['a']:.1f})",
+                "veto": False,
+            }
+        )
+
+    # ---------- 3. 审核智能体：这条证据到底能不能用 ----------
+    dmap = {}
+    for row in item_discrimination(frame):
+        dmap[row[0]] = (row[1], row[2], row[3])
+    for nd in meas:
+        if nd not in dag:
+            continue
+        n, D, verdict = dmap.get(nd, (meas.get(nd, 0), None, "样本不足"))
+        conf = min(1.0, n / float(ITEM_DISC_MIN_N))
+        d_txt = "—" if D is None else f"{D:.2f}"
+        if verdict == "无效":
+            # 区分度不足的题，作答记录分不开会与不会，据此排序只会放大噪声
+            props["audit"].append(
+                {
+                    "node": nd,
+                    "conf": 1.0,
+                    "util": 0.0,
+                    "why_zh": f"区分度 D={d_txt} 判为无效题（n={n}），建议先改题再据此排序",
+                    "why_en": f"D={d_txt}, item marked unusable (n={n}) — revise the item before ranking on it",
+                    "veto": True,
+                }
+            )
+        elif verdict == "极端难度":
+            props["audit"].append(
+                {
+                    "node": nd,
+                    "conf": 0.8,
+                    "util": 0.45,
+                    "why_zh": f"通过率处于极端区（n={n}），D 不可靠，证据可信度打折",
+                    "why_en": f"pass rate in the extreme zone (n={n}); D is unreliable, so trust is discounted",
+                    "veto": False,
+                }
+            )
+        elif verdict == "有效":
+            props["audit"].append(
+                {
+                    "node": nd,
+                    "conf": conf,
+                    "util": 1.0,
+                    "why_zh": f"区分度 D={d_txt} 有效（n={n}），证据可用",
+                    "why_en": f"D={d_txt} valid (n={n}); evidence usable",
+                    "veto": False,
+                }
+            )
+        elif verdict == "临界":
+            props["audit"].append(
+                {
+                    "node": nd,
+                    "conf": conf,
+                    "util": 0.75,
+                    "why_zh": f"区分度 D={d_txt} 临界（n={n}），证据可用但偏弱",
+                    "why_en": f"D={d_txt} marginal (n={n}); usable but weak",
+                    "veto": False,
+                }
+            )
+        else:
+            props["audit"].append(
+                {
+                    "node": nd,
+                    "conf": conf,
+                    "util": 0.70,
+                    "why_zh": f"样本 {n} < 12，区分度未判定，暂按中性计",
+                    "why_en": f"n={n} < 12, discrimination not judged; treated as neutral",
+                    "veto": False,
+                }
+            )
+
+    # ---------- 4. 规划智能体：先修就绪度（前置没打牢，优先级上不去） ----------
+    for nd in dag:
+        parents = [p for p in (dag.get(nd) or []) if p in dag]
+        if not parents:
+            continue
+        pv = [float(post.get(p, PLKT_PRIOR)) for p in parents]
+        ready = min(pv)
+        util = max(0.0, min(1.0, (MAS_WEAK - ready) / MAS_WEAK))
+        if util <= 0.0:
+            continue
+        weakest_p = parents[pv.index(ready)]
+        cov = sum(1 for p in parents if p in meas) / float(len(parents))
+        ev_par = sum(meas.get(p, 0) for p in parents)
+        conf = cov * (ev_par / (ev_par + 2.0))
+        props["planning"].append(
+            {
+                "node": nd,
+                "conf": conf,
+                "util": util,
+                "why_zh": f"先修「{plkt_node_label(weakest_p)}」只有 {ready * 100:.0f}%，未达 60%",
+                "why_en": f"prerequisite {plkt_node_label(weakest_p)} at {ready * 100:.0f}%, below 60%",
+                "veto": False,
+            }
+        )
+
+    for a in MAS_AGENT_ORDER:
+        props[a].sort(key=lambda p: -(float(p["conf"]) * float(p["util"])))
+        keep = [p for p in props[a] if p["util"] > 0.0 or p["veto"]]
+        props[a] = keep[:MAS_TOPK]
+    return props
+
+
+def mas_ema_update(reliability: dict, rewards: dict, alpha: float = MAS_RELIAB_ALPHA) -> dict:
+    """可靠度的指数加权更新：r ← (1−α)r + α·reward，只更新本次有反馈信号的智能体。
+    alpha 取 0.2：一步反馈最多挪动 20%，避免一次偶然命中就把某个智能体的权重顶满。"""
+    out = dict(reliability or {})
+    for a in MAS_AGENT_ORDER:
+        if a not in (rewards or {}):
+            continue
+        r = float(out.get(a, MAS_RELIAB_PRIOR))
+        rew = max(0.0, min(1.0, float(rewards[a])))
+        out[a] = max(0.05, min(0.98, (1.0 - alpha) * r + alpha * rew))
+    return out
+
+
+def mas_reliability(events: list, dag: dict, alpha: float = MAS_RELIAB_ALPHA,
+                    prior: float = MAS_RELIAB_PRIOR, max_steps: int = MAS_RELIAB_MAX_STEPS) -> tuple:
+    """回放该生的作答时间线，用「接下来三条作答里出现的答错节点」当监督信号，在线更新四个智能体的可靠度。
+
+    为什么不拿「下一步做了什么题」当信号：学生做题顺序多按题号推进，与「该补什么」无关，
+    用它会系统性惩罚所有智能体。改看接下来三条作答里哪些答错——这正是四个智能体本来要预测的
+    「哪里会出问题」；窗口内没有答错则不做监督，宁可停在先验。这是弱监督，不是真值标注，
+    所以先验 0.7、步长 0.2，且只在 ≥2 条证据时启用。
+    返回 (可靠度 dict, 实际回放步数, 每步命中记录)。
+    """
+    rel = {a: float(prior) for a in MAS_AGENT_ORDER}
+    n = len(events or [])
+    if n < 2:
+        return rel, 0, []
+    start = max(1, n - max(1, int(max_steps)))
+    hits = []
+    for t in range(start, n):
+        window = events[t:t + MAS_RELIAB_HORIZON]
+        wrong = {str(e[0]) for e in window if not e[1]}
+        if not wrong:
+            # 窗口内没有答错，就没有可用的监督信号：不奖励也不惩罚，宁可停在先验
+            continue
+        props = mas_proposals(events[:t], dag)
+        rewards = {}
+        for a in MAS_AGENT_ORDER:
+            if props.get(a):
+                rewards[a] = 1.0 if props[a][0]["node"] in wrong else 0.0
+        if not rewards:
+            continue
+        rel = mas_ema_update(rel, rewards, alpha)
+        hits.append((t, sorted(wrong), dict(rewards)))
+    return rel, len(hits), hits
+
+
+def capa_arbitrate(proposals: dict, reliability: dict = None, gate: float = MAS_DIS_GATE) -> dict:
+    """CAPA 仲裁核心：可靠度×置信度加权均值 → 否决折减 → 分歧闸门。
+
+    返回 {rows, pick, disagreement, mode, support_top, top1}：
+      rows   按融合分降序的候选项（含各智能体贡献，便于解释）
+      pick   最终选定节点（可能为空）
+      mode   fast / conservative / fallback
+      top1   每个智能体的首选节点，用于展示分歧来源
+    """
+    rel = dict(reliability or mas_prior_reliability())
+    live = [a for a in MAS_AGENT_ORDER if (proposals or {}).get(a)]
+    acc = {}
+    for a in live:
+        ra = max(0.05, min(1.0, float(rel.get(a, MAS_RELIAB_PRIOR))))
+        for p in proposals[a]:
+            nd = str(p["node"])
+            c = max(0.0, min(1.0, float(p["conf"])))
+            u = max(0.0, min(1.0, float(p["util"])))
+            w = ra * c
+            e = acc.setdefault(nd, {"num": 0.0, "den": 0.0, "by": {}, "veto": False})
+            e["num"] += w * u
+            e["den"] += w
+            e["by"][a] = {"conf": c, "util": u, "why_zh": p.get("why_zh", ""), "why_en": p.get("why_en", "")}
+            if p.get("veto") and a == "audit":
+                e["veto"] = True
+    rows = []
+    for nd, e in acc.items():
+        s = (e["num"] / e["den"]) if e["den"] > 0 else 0.0
+        if e["veto"]:
+            s *= MAS_VETO_FACTOR
+        rows.append({"node": nd, "score": s, "veto": e["veto"], "support": len(e["by"]), "by": e["by"]})
+    rows.sort(key=lambda r: (-r["score"], r["node"]))
+
+    top1 = {}
+    for a in live:
+        if proposals[a]:
+            top1[a] = proposals[a][0]["node"]
+    dis = 0.0
+    if len(top1) > 1:
+        cnt = {}
+        for nd in top1.values():
+            cnt[nd] = cnt.get(nd, 0) + 1
+        k = float(len(top1))
+        ent = -sum((c / k) * math.log(c / k) for c in cnt.values())
+        dis = max(0.0, min(1.0, ent / math.log(k)))
+
+    mode = "conservative" if dis > gate else "fast"
+    pick = rows[0]["node"] if rows else ""
+    if mode == "conservative":
+        solid = [r for r in rows if r["support"] >= MAS_CONSENSUS_MIN and not r["veto"]]
+        if solid:
+            pick = max(solid, key=lambda r: (r["score"], r["support"]))["node"]
+        else:
+            mode = "fallback"
+    return {
+        "rows": rows,
+        "pick": pick,
+        "disagreement": dis,
+        "mode": mode,
+        "top1": top1,
+        "agents": live,
+    }
+
+
+def mas_decide(events: list, dag: dict, frame=None, reliability: dict = None,
+               gate: float = MAS_DIS_GATE) -> dict:
+    """一次完整的 CAPA 决策：后验 → 四智能体提案 → 仲裁。
+    reliability 传 None 时会自动回放时间线做在线可靠度估计；显式传 dict 则跳过回放（更快）。"""
+    eps = events or []
+    post = plkt_posterior(eps, dag) if eps else {n: PLKT_PRIOR for n in dag}
+    if frame is None and eps:
+        frame = mas_events_frame(eps)
+    props = mas_proposals(eps, dag, post=post, frame=frame)
+    if reliability is None:
+        rel, steps, _hits = mas_reliability(eps, dag)
+    else:
+        rel, steps = dict(reliability), 0
+    arb = capa_arbitrate(props, rel, gate)
+    arb.update({"proposals": props, "reliability": rel, "reliab_steps": steps, "post": post})
+    return arb
+
+
+def render_mas_panel(res: dict, scope: str = "student") -> None:
+    """把一次 CAPA 仲裁渲染成「结论 → 决策表 → 提案 → 方法」四段，学生端与教师端共用。"""
+    rows = res.get("rows") or []
+    if not rows:
+        notice(
+            tr(
+                "四个智能体都没有可提名的节点：先做一轮实验或随堂任务，产生作答证据后再回来。",
+                "No agent has a candidate yet — run one lab round or in-class task to create evidence first.",
+            ),
+            "info",
+        )
+        return
+    pick = str(res.get("pick") or "")
+    dis = float(res.get("disagreement") or 0.0)
+    mode = str(res.get("mode") or "fast")
+    rel = res.get("reliability") or mas_prior_reliability()
+    steps = int(res.get("reliab_steps") or 0)
+    rel_avg = sum(float(rel.get(a, MAS_RELIAB_PRIOR)) for a in MAS_AGENT_ORDER) / len(MAS_AGENT_ORDER)
+    who = tr("你", "you") if scope == "student" else tr("本班", "this class")
+    _pick_txt = html.escape(plkt_node_label(pick)) if pick else tr("暂无", "n/a")
+
+    st.markdown(
+        '<div class="gd-kpi-grid">'
+        f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("协同结论", "Consensus pick")}</div>'
+        f'<div class="gd-kpi-val" style="font-size:22px;line-height:1.35">{_pick_txt}</div>'
+        f'<div class="gd-kpi-note">{tr("下一轮最该先处理", "next node to work on")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("仲裁模式", "Arbitration mode")}</div>'
+        f'<div class="gd-kpi-val" style="font-size:18px">{html.escape(mas_mode_label(mode))}</div>'
+        f'<div class="gd-kpi-note">{tr("闸门 0.55", "gate 0.55")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("分歧度", "Disagreement")}</div>'
+        f'<div class="gd-kpi-val">{dis * 100:.0f}<small>%</small></div>'
+        f'<div class="gd-kpi-note">{tr("归一化熵 H/log K", "normalised entropy H/log K")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均可靠度", "Mean reliability")}</div>'
+        f'<div class="gd-kpi-val">{rel_avg * 100:.0f}<small>%</small></div>'
+        f'<div class="gd-kpi-note">{tr(f"回放 {steps} 步更新", f"updated over {steps} steps")}</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="advice-meta">'
+        + tr(
+            f"{who}的协同结论：{plkt_node_label(pick) if pick else '暂无'}。"
+            "四个智能体分别从缺口、可测性、证据质量、先修就绪度提名，仲裁器按「可靠度 × 置信度」"
+            "加权融合，再经过审核否决与分歧闸门得到这个结果——下面每一行都写清了是谁提的、为什么。",
+            f"Consensus for {who}: {plkt_node_label(pick) if pick else 'n/a'}. "
+            "The four agents nominate by gap, testability, evidence quality and prerequisite readiness; "
+            "the arbiter fuses them by reliability-weighted confidence, then applies the audit veto and the "
+            "disagreement gate. Each row below shows who nominated the node and why.",
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    # ---------- 决策表：融合分 + 支持者 + 否决 + 主要理由 ----------
+    tbl = []
+    for r in rows[:8]:
+        chief = max(
+            r["by"].items(),
+            key=lambda kv: (float(rel.get(kv[0], MAS_RELIAB_PRIOR)) * kv[1]["conf"]),
+        )[0]
+        why = r["by"][chief]["why_en"] if lang() == "en" else r["by"][chief]["why_zh"]
+        tbl.append(
+            {
+                tr("节点", "Node"): plkt_node_label(r["node"]),
+                tr("融合分 S", "Score S"): round(float(r["score"]), 3),
+                tr("支持智能体", "Support"): int(r["support"]),
+                tr("审核", "Audit"): tr("否决", "vetoed") if r["veto"] else tr("通过", "pass"),
+                tr("主要理由（提出者：理由）", "Main reason (agent: why)"): mas_agent_name(chief) + tr("：", ": ") + why,
+            }
+        )
+    st.markdown(
+        f'<div class="lab-block-title">{tr("仲裁决策表（按融合分降序）", "Arbitration table (by score)")}</div>',
+        unsafe_allow_html=True,
+    )
+    _df = pd.DataFrame(tbl)
+    st.dataframe(_df, hide_index=True, width="stretch")
+    st.download_button(
+        tr("导出协同决策表 CSV", "Export decision table CSV"),
+        data=_df.to_csv(index=False).encode("utf-8-sig"),
+        file_name="capa_decision.csv",
+        mime="text/csv",
+        key=f"dl_mas_{scope}",
+    )
+
+    # ---------- 四张提案卡：谁提了什么 ----------
+    cards = ""
+    for a in MAS_AGENT_ORDER:
+        plist = (res.get("proposals") or {}).get(a) or []
+        r_a = float(rel.get(a, MAS_RELIAB_PRIOR))
+        if plist:
+            first = plist[0]
+            body = "".join(
+                f'<div class="advice-meta">· {html.escape(plkt_node_label(p["node"]))}'
+                f'　c={p["conf"]:.2f}　u={p["util"]:.2f}</div>'
+                for p in plist
+            )
+            head = (
+                f'<h4>{html.escape(mas_agent_name(a))}'
+                f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
+                f'　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
+                f'<p>{html.escape(plkt_node_label(first["node"]))}</p>'
+            )
+        else:
+            body = f'<div class="advice-meta">{tr("本轮无提名", "no nomination")}</div>'
+            head = (
+                f'<h4>{html.escape(mas_agent_name(a))}'
+                f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
+                f'　{tr("可靠度", "reliability")} {r_a:.2f}</span></h4>'
+            )
+        cards += f'<div class="gd-card">{head}{body}</div>'
+    st.markdown(
+        f'<div class="lab-block-title">{tr("各智能体提案（c=置信度，u=收益）", "Agent proposals (c=confidence, u=utility)")}</div>'
+        f'<div class="gd-card-grid">{cards}</div>',
+        unsafe_allow_html=True,
+    )
+
+    # ---------- 方法说明与失效边界 ----------
+    with st.expander(tr("这套协同是怎么算的（方法、参数与失效边界）", "How the collaboration is computed (method, parameters, limits)")):
+        st.markdown(
+            '<div class="advice-meta">'
+            + tr(
+                "① 提案：每个智能体只输出 (节点, 置信度 c, 收益 u, 理由)，互不共享中间量。"
+                "诊断的 c=n/(n+2)、u=1−掌握度；教学的 c=n/(n+4)（与收缩系数同一口径）、u=信息量归一化；"
+                "审核的 c=min(1,n/12)、u 按区分度判定分档，判为无效题时置否决；"
+                "规划的 u=(0.6−最弱先修掌握)/0.6，c=先修已测比例×证据饱和。"
+                "② 融合：S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a)，即按「可靠度×置信度」加权的均值，"
+                "不是等权投票，也不是不同量纲的直接相加。"
+                "③ 否决：审核判为无效题的节点，S 乘以 0.35，保留但沉底，避免「题坏了还拿它排优先级」。"
+                "④ 分歧：dis=H(p)/log K，p 为各智能体首选节点的票占比；dis>0.55 时只采纳 ≥2 家共同提名且未被否决的节点，"
+                "凑不出就退回单点最高分并标注「无共识」。"
+                "⑤ 可靠度：r_i←(1−0.2)r_i+0.2·1[top-1 命中接下来三条作答里的答错节点]，先验 0.7；"
+                "窗口内没有答错就不做监督，避免拿做题顺序当信号。"
+                "失效边界：证据 <2 题/节点时四家置信度整体偏低，此时结论与「最上游薄弱节点」基线接近，"
+                "应当作排序参考而非诊断；审核否决依赖 ≥12 人样本，个人层面基本不触发。",
+                "① Proposals: each agent emits (node, confidence c, utility u, reason) without sharing intermediates. "
+                "Diagnosis: c=n/(n+2), u=1−mastery. Instruction: c=n/(n+4) (same horizon as the shrinkage constant), "
+                "u=normalised Fisher information. Audit: c=min(1,n/12), u graded by the discrimination verdict, and a "
+                "veto when the item is judged unusable. Planning: u=(0.6−weakest prerequisite mastery)/0.6, "
+                "c=measured-parent share × evidence saturation. "
+                "② Fusion: S(a)=Σ r_i·c_i(a)·u_i(a) / Σ r_i·c_i(a) — a reliability-weighted mean of confidences, "
+                "neither an equal-weight vote nor a sum across incommensurable units. "
+                "③ Veto: nodes judged unusable are multiplied by 0.35 so they sink but do not vanish. "
+                "④ Disagreement: dis=H(p)/log K over the top-1 votes; above 0.55 only nodes nominated by at least two "
+                "agents and not vetoed are eligible, and if none qualifies the single best score is returned and labelled "
+                "as having no consensus. "
+                "⑤ Reliability: r_i←(1−0.2)r_i+0.2·1[top-1 hits a node answered wrongly within the next three "
+                "responses], prior 0.7; steps with no wrong answer give no supervision, so item order never "
+                "acts as a signal. "
+                "Limits: below two items per node all confidences are low, the result approaches the most-upstream-weak "
+                "baseline and must be read as an ordering rather than a diagnosis; the audit veto needs 12+ students, "
+                "so it rarely fires per student.",
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+
+def render_mas_student() -> None:
+    """学生端「协同决策」页：四个智能体给出下一轮最该补/最该考的节点，并解释理由。"""
+    sid = str(st.session_state.get("student_id", "")).strip()
+    course = course_now()
+    section_head(
+        "09",
+        "协同决策台",
+        "四个智能体分别看掌握度、可测性、证据质量与先修关系，各自提名一个节点，再由仲裁器合并；"
+        "它们吵架时会自动降级为保守方案，并把每条理由摊开给你看。",
+    )
+    ev = load_evidence()
+    if ev.empty or not sid:
+        notice(
+            tr(
+                "还没有作答证据。先去实验台完成一轮实验或在对话里做一次理解验证，这里就会有协同结论。",
+                "No response evidence yet. Finish one lab round or one understanding check, then the consensus appears here.",
+            ),
+            "info",
+        )
+        return
+    sub = ev[ev["学号"].astype(str).str.strip() == sid] if "学号" in ev.columns else ev.iloc[0:0]
+    if "课程包" in sub.columns and len(sub):
+        pack = sub["课程包"].fillna("").astype(str).str.strip()
+        sub = sub[pack.isin(["", course])]
+    if len(sub) == 0:
+        notice(
+            tr(
+                f"《{course_label(course)}》下还没有你的作答证据。完成一次实验或测验后再来看协同结论。",
+                f"No evidence for you under 《{course_label(course)}》 yet. Finish one lab or quiz and come back.",
+            ),
+            "info",
+        )
+        return
+    dag, _dim = plkt_dag_for(course)
+    events = _plkt_events(sub)
+    res = mas_decide(events, dag)
+    st.markdown(
+        '<div class="advice-meta">'
+        + tr(
+            f"本次依据 {len(events)} 条作答证据（只用首次提交，重试不进估计），"
+            f"{len({e[0] for e in events})} 个知识点有数据。",
+            f"Based on {len(events)} first-attempt responses across "
+            f"{len({e[0] for e in events})} knowledge points; retries are excluded from the estimate.",
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+    render_mas_panel(res, scope="student")
+
+
+def render_mas_board(roster: list, course: str) -> None:
+    """教师端：班级层面的 CAPA 协同决策 + 每个学生的分歧热点，供「先补哪一块」的教研讨论使用。"""
+    section_head(
+        "09",
+        "课堂协同决策",
+        "四个智能体各提名、审核可否决、分歧过大自动降级——把「下一轮先补哪一块」从经验判断变成可复核的仲裁过程。",
+    )
+    ev = load_evidence()
+    if ev is None or len(ev) == 0 or "学号" not in ev.columns:
+        notice(
+            tr(
+                "还没有作答证据，协同决策需要至少一轮随堂测验或实验数据。",
+                "No response evidence yet; joint decision needs at least one quiz or lab round.",
+            ),
+            "info",
+        )
+        return
+    ids = {str(s).strip() for s in roster}
+    sub = ev[ev["学号"].astype(str).str.strip().isin(ids)]
+    if "课程包" in sub.columns and len(sub):
+        pack = sub["课程包"].fillna("").astype(str).str.strip()
+        sub = sub[pack.isin(["", course])]
+    if len(sub) == 0:
+        notice(
+            tr(
+                f"《{course_label(course)}》下暂无本班作答证据。",
+                f"No evidence from this class under 《{course_label(course)}》 yet.",
+            ),
+            "info",
+        )
+        return
+    dag, _dim = plkt_dag_for(course)
+    events = _plkt_events(sub)
+    res = mas_decide(events, dag, frame=sub)
+
+    # ---------- 逐生仲裁：找出分歧最大的学生，作为教研讨论的入口 ----------
+    name_map = {}
+    if "姓名" in sub.columns:
+        for sid, g in sub.groupby("学号"):
+            seq = [str(x).strip() for x in g["姓名"].tolist() if str(x).strip()]
+            name_map[str(sid).strip()] = seq[-1] if seq else ""
+    srows = []
+    groups = list(sub.groupby("学号"))[:40]
+    for sid, g in groups:
+        evs = _plkt_events(g)
+        if not evs:
+            continue
+        r_one = mas_decide(evs, dag, frame=g)
+        sid_txt = str(sid).strip()
+        srows.append(
+            {
+                tr("学生", "Student"): name_map.get(sid_txt) or sid_txt,
+                tr("协同结论", "Consensus pick"): plkt_node_label(r_one["pick"]) if r_one["pick"] else tr("暂无", "n/a"),
+                tr("分歧度", "Disagreement"): round(float(r_one["disagreement"]) * 100),
+                tr("模式", "Mode"): mas_mode_label(r_one["mode"]),
+                tr("证据条数", "Evidence rows"): len(evs),
+            }
+        )
+    n_cons = sum(1 for r in srows if r[tr("模式", "Mode")] != mas_mode_label("fast"))
+    n_veto = sum(1 for r in res["rows"] if r["veto"])
+    dis_avg = round(sum(float(r[tr("分歧度", "Disagreement")]) for r in srows) / max(1, len(srows)))
+    st.markdown(
+        '<div class="gd-kpi-grid">'
+        f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("参与学生", "Students")}</div>'
+        f'<div class="gd-kpi-val">{len(srows)}<small>/ {len(roster)}</small></div>'
+        f'<div class="gd-kpi-note">{tr("有作答证据", "with evidence")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("保守模式人数", "Conservative cases")}</div>'
+        f'<div class="gd-kpi-val">{n_cons}</div>'
+        f'<div class="gd-kpi-note">{tr("智能体分歧较大", "agents disagreed")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("平均分歧度", "Mean disagreement")}</div>'
+        f'<div class="gd-kpi-val">{dis_avg}<small>%</small></div>'
+        f'<div class="gd-kpi-note">{tr("越低越一致", "lower is more aligned")}</div></div>'
+        f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("审核否决节点", "Nodes vetoed")}</div>'
+        f'<div class="gd-kpi-val">{n_veto}</div>'
+        f'<div class="gd-kpi-note">{tr("区分度不足", "weak discrimination")}</div></div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    if srows:
+        st.markdown(
+            f'<div class="lab-block-title">{tr("逐生仲裁（按分歧度降序）", "Per-student arbitration (by disagreement)")}</div>'
+            '<div class="advice-meta">'
+            + tr(
+                "分歧度高的学生最值得单独谈一次：不是他学得差，而是四个智能体对他的判断不一致，"
+                "说明现有证据指向不同的薄弱点，需要补一次测验来分清。",
+                "Students with high disagreement deserve a one-to-one chat: the agents do not agree on what is "
+                "weak, which means the evidence points at different nodes and one more quiz would separate them.",
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        _sdf = pd.DataFrame(srows).sort_values(tr("分歧度", "Disagreement"), ascending=False)
+        st.dataframe(_sdf, hide_index=True, width="stretch")
+        st.download_button(
+            tr("导出逐生仲裁 CSV", "Export per-student arbitration CSV"),
+            data=_sdf.to_csv(index=False).encode("utf-8-sig"),
+            file_name="capa_students.csv",
+            mime="text/csv",
+            key="dl_mas_students",
+        )
+
+    st.markdown(
+        f'<div class="lab-block-title">{tr("班级层面的协同结论", "Class-level consensus")}</div>',
+        unsafe_allow_html=True,
+    )
+    render_mas_panel(res, scope="class")
 
 
 def lab_probe_candidates(algo: str, k: int, low: int, high: int, thresh: int) -> list:
@@ -26453,6 +27155,10 @@ if st.session_state.view == "student":
                      type="primary" if st.session_state.student_tab == "mydata" else "secondary"):
             st.session_state.student_tab = "mydata"
             st.rerun()
+        if st.button(tr("协同决策", "Joint"), key="tab_mas",
+                     type="primary" if st.session_state.student_tab == "mas" else "secondary"):
+            st.session_state.student_tab = "mas"
+            st.rerun()
         if st.button(tr("给老师建议", "Feedback"), key="tab_advice",
                      type="primary" if st.session_state.student_tab == "advice" else "secondary"):
             st.session_state.student_tab = "advice"
@@ -27968,6 +28674,10 @@ if st.session_state.view == "student":
     elif st.session_state.student_tab == "advice":
         render_student_advice()
 
+    # ---------- 协同决策台（多智能体 CAPA） ----------
+    elif st.session_state.student_tab == "mas":
+        render_mas_student()
+
     # ---------- 我的数据 ----------
     else:
         render_my_data()
@@ -29162,6 +29872,11 @@ else:
 
     # ---------- 课堂洞察看板 ----------
     render_insight_board(roster, t_course)
+
+    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
+
+    # ---------- 多智能体协同决策（CAPA） ----------
+    render_mas_board(roster, t_course)
 
     st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
