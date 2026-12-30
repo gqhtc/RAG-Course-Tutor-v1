@@ -11853,6 +11853,112 @@ def _query_terms(text: str) -> list:
     return list(terms)
 
 
+
+RAG_K1, RAG_B = 1.35, 0.72
+
+
+def _rag_tokens(text: str) -> list:
+    """检索词：沿用问句切词，去掉停用词，保留英文整词与中文二元组。"""
+    return [t for t in _query_terms(text) if t not in STOP_TERMS and len(t) >= 2]
+
+
+def _rag_index() -> dict:
+    """为当前资料块建 BM25 统计（词频、文档频率、长度）；资料块变化时自动重建。"""
+    chunks = st.session_state.get("chunks", [])
+    sig = "%d|%d" % (len(chunks), len("".join(str(c) for c in chunks[:3])))
+    cached = st.session_state.get("rag_index")
+    if isinstance(cached, dict) and cached.get("sig") == sig:
+        return cached
+    df, tfs, lens = {}, [], []
+    for body in chunks:
+        toks = _rag_tokens(str(body))
+        cnt = {}
+        for t in toks:
+            cnt[t] = cnt.get(t, 0) + 1
+        tfs.append(cnt)
+        lens.append(max(len(toks), 1))
+        for t in cnt:
+            df[t] = df.get(t, 0) + 1
+    idx = {
+        "sig": sig,
+        "df": df,
+        "tf": tfs,
+        "len": lens,
+        "avg": (sum(lens) / float(len(lens))) if lens else 1.0,
+        "n": len(chunks),
+    }
+    st.session_state.rag_index = idx
+    return idx
+
+
+def _bm25(i: int, terms: list, idx: dict = None) -> float:
+    """单块 BM25：词频饱和、长度归一、逆文档频率，避免长块与高频套话占优。"""
+    idx = idx or _rag_index()
+    if not idx["n"] or i >= len(idx["tf"]):
+        return 0.0
+    tf = idx["tf"][i]
+    dl = idx["len"][i] if i < len(idx["len"]) else 1
+    score = 0.0
+    for t in terms:
+        f = tf.get(t, 0)
+        if not f:
+            continue
+        df = idx["df"].get(t, 0)
+        idf = math.log(1 + (idx["n"] - df + 0.5) / (df + 0.5))
+        score += idf * (f * (RAG_K1 + 1)) / (
+            f + RAG_K1 * (1 - RAG_B + RAG_B * dl / idx["avg"])
+        )
+    return score
+
+
+def _rag_query(question: str, topic: str = "") -> dict:
+    """检索用查询：问句原词 + 当前知识点的关键词，作为同义扩展，避免换个说法就检索不到。"""
+    base = _rag_tokens(question)[:40]
+    keys = [str(k).lower().strip() for k in topic_keys(topic)] if topic else []
+    extra = [k for k in keys if k and k not in STOP_TERMS and k not in base][:6]
+    return {"base": base, "extra": extra, "terms": base + extra}
+
+
+def _top_sentences(text: str, terms: list, n: int = 2) -> list:
+    """在一段资料里挑出命中检索词最多的 n 句，作为可引用的原句。"""
+    scored = []
+    for s in _split_sentences(text):
+        body = re.sub(r"^[#>*\-\s]+", "", s).strip()
+        if len(body) < 8 or body.endswith(("：", ":")):
+            continue
+        hit = sum(1 for t in terms if t in body.lower())
+        if hit:
+            scored.append((hit, -len(body), body))
+    scored.sort(reverse=True)
+    picked = []
+    for _, _, body in scored:
+        if body not in picked:
+            picked.append(body)
+        if len(picked) >= n:
+            break
+    return picked
+
+
+def rag_evidence(question: str, topic: str = "", k: int = 2) -> dict:
+    """一次问答的检索快照：查询扩展词、命中的资料块、块内最贴题的原文句。"""
+    q = _rag_query(question, topic)
+    chunks = st.session_state.get("chunks", [])
+    blocks = []
+    for i in retrieve_chunks(topic, question, k=k):
+        if not (0 <= i < len(chunks)):
+            continue
+        blocks.append({
+            "i": i,
+            "ref": chunk_ref_text(i),
+            "sents": _top_sentences(str(chunks[i]), q["terms"][:16], n=2),
+        })
+    return {
+        "base": q["base"][:8],
+        "extra": q["extra"][:6],
+        "blocks": blocks,
+        "hit": bool(blocks),
+    }
+
 def _chunk_meta(i: int) -> dict:
     metas = st.session_state.get("chunk_meta", [])
     if i < len(metas) and isinstance(metas[i], dict):
@@ -11861,24 +11967,28 @@ def _chunk_meta(i: int) -> dict:
     return {"source": sources[i] if i < len(sources) else "", "section": ""}
 
 
-def _score_chunk(i: int, topic: str, query: str) -> int:
-    """标题与文件名命中权重最高，正文关键词次之，绪论类章节对技术问题降权。"""
+def _score_chunk(i: int, topic: str, query: str) -> float:
+    """混合打分：BM25 为底，标题/章节命中加权，原句包含整个问句时再加分。"""
     chunk = str(st.session_state.chunks[i]).lower()
     meta = _chunk_meta(i)
     section = str(meta.get("section", "")).lower()
     source = str(meta.get("source", "")).lower()
     title = f"{section} {source}"
 
+    q = _rag_query(query or topic, topic)
+    bm = _bm25(i, q["terms"])
+
     keys = [k.lower() for k in topic_keys(topic)]
     body_hits = sum(1 for k in keys if k in chunk)
     title_hits = sum(1 for k in keys if k in title)
     hint_hits = sum(1 for h in TOPIC_SECTION_HINTS.get(topic, []) if h.lower() in title)
 
-    q_terms = _query_terms(query)[:30]
-    q_body = sum(1 for t in q_terms if t in chunk)
-    q_title = sum(1 for t in q_terms if t in title)
+    q_title = sum(1 for t in q["terms"][:30] if t in title)
 
-    score = body_hits * 3 + title_hits * 8 + hint_hits * 4 + q_body * 2 + q_title * 6
+    score = bm * 2.0 + body_hits * 2.0 + title_hits * 6.0 + hint_hits * 3.0 + q_title * 3.0
+    flat_q = re.sub(r"\s+", "", str(query or "").lower())
+    if len(flat_q) >= 6 and flat_q in re.sub(r"\s+", "", chunk):
+        score += 3.0
     if INTRO_PATTERN.search(title) and topic != "图像基础":
         score -= 15
     return score
@@ -11905,14 +12015,32 @@ def _chunk_matches_course(i: int) -> bool:
 
 
 def retrieve_chunks(topic: str, query: str = "", k: int = 2) -> list:
-    """返回最相关的资料块下标；没有命中就返回空，宁可不引用也不乱引用。"""
+    """返回最相关的资料块下标；没有命中就返回空，宁可不引用也不乱引用。
+
+    同一文件同一章节最多取两块，避免答案被相邻重复段落占满、引用看起来只有一处。
+    """
     chunks = st.session_state.get("chunks", [])
     if not chunks:
         return []
-    scored = [(_score_chunk(i, topic, query or topic), i) for i in range(len(chunks))]
-    scored = [item for item in scored if item[0] > 0 and _chunk_matches_course(item[1])]
+    scored = []
+    for i in range(len(chunks)):
+        if not _chunk_matches_course(i):
+            continue
+        s = _score_chunk(i, topic, query or topic)
+        if s > 0:
+            scored.append((s, i))
     scored.sort(key=lambda item: -item[0])
-    return [i for _, i in scored[:k]]
+    picked, per_section = [], {}
+    for _, i in scored:
+        meta = _chunk_meta(i)
+        sec = (str(meta.get("source", "")), str(meta.get("section", "")))
+        if per_section.get(sec, 0) >= 2:
+            continue
+        picked.append(i)
+        per_section[sec] = per_section.get(sec, 0) + 1
+        if len(picked) >= k:
+            break
+    return picked
 
 
 def find_chunk_ref_index(topic: str, query: str = ""):
@@ -17819,6 +17947,27 @@ if not st.session_state.chunks or "chunk_meta" not in st.session_state:
     # 记录每个资料块的来源文件与所属章节，便于引用「资料块 N（文件 · 章节）」
     st.session_state.chunk_sources = sources
     st.session_state.chunk_meta = metas
+
+    # 内容增强：把当前课程包的知识点卡也编成资料块，换课后的问答仍有据可引
+    _card_src = "《" + pack_display_name() + "》知识点卡"
+    for _name, _keys in TOPIC_RULES:
+        _parts = []
+        _note = str(TOPIC_NOTES.get(_name, "")).strip()
+        if _note:
+            _parts.append(_note)
+        for _kp in TOPIC_KEYPOINTS.get(_name, [])[:4]:
+            _kp = str(_kp).strip()
+            if _kp:
+                _parts.append(_kp + "。")
+        for _rm in TOPIC_REMEDY.get(_name, [])[:4]:
+            _rm = str(_rm).strip()
+            if _rm:
+                _parts.append(_rm)
+        _body = "".join(_parts).strip()
+        if _body:
+            chunks.append(_body)
+            sources.append(_card_src)
+            metas.append({"source": _card_src, "section": _name})
 
 # ================= 6. 顶部导航栏 =================
 _pack_label = tr("多智能体导学系统", "Multi-Agent Tutoring System")
@@ -28788,6 +28937,7 @@ if st.session_state.view == "student":
                     msgs.append({
                         "role": "assistant", "content": reply, "chunk": ref_idx,
                         "hl": highlight_answer(user_input, _cov_obs.get("hits") or []),
+                        "rag": rag_evidence(user_input, topic_now),
                     })
             else:
                 # 第 1~3 步：知识定位 → 认知诊断 → 递进提问（到此即停，等学生回答）
@@ -28806,7 +28956,8 @@ if st.session_state.view == "student":
                         topic_now, level, diag_text, seeking, guide, ref,
                         question=user_input, focus=focus,
                     )
-                    msgs.append({"role": "assistant", "content": reply, "chunk": ref_idx})
+                    msgs.append({"role": "assistant", "content": reply, "chunk": ref_idx,
+                                 "rag": rag_evidence(user_input, topic_now)})
                     ctx.update(
                         {
                             "stage": 3,
@@ -28853,9 +29004,21 @@ if st.session_state.view == "student":
                             _src = str(_meta.get("source", "")).strip()
                             _sec = str(_meta.get("section", "")).strip()
                             _label = " · ".join([x for x in (_src, _sec) if x]) or f"资料块 {_ci + 1}"
+                            _ev = msg.get("rag") or {}
                             with _box.expander(
-                                tr(f"查看资料块原文 · {_label}", f"View source block · {_label}")
+                                tr(f"检索依据与资料块原文 · {_label}",
+                                   f"Evidence and source block · {_label}")
                             ):
+                                if _ev.get("blocks"):
+                                    _qline = "、".join(_ev.get("base") or [])
+                                    if _ev.get("extra"):
+                                        _qline += "　扩展：" + "、".join(_ev["extra"])
+                                    st.caption(tr("检索词：", "Query terms: ") + _qline)
+                                    for _b in _ev["blocks"]:
+                                        st.markdown("**" + str(_b.get("ref", "")) + "**")
+                                        for _s in _b.get("sents") or []:
+                                            st.markdown("> " + str(_s))
+                                    st.divider()
                                 st.markdown(str(_chunks[_ci]))
                                 if _src:
                                     st.caption(
