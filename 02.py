@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import sys
 import threading
 import time
 
@@ -16,6 +17,11 @@ import pandas as pd
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
+
+
+def _warn(where: str, exc: BaseException) -> None:
+    """可选数据读写失败不阻断页面，但把位置和原因留在终端，避免静默吞异常。"""
+    print("[warn] %s: %s" % (where, exc), file=sys.stderr)
 
 try:
     import plotly.express as px
@@ -4604,10 +4610,10 @@ def hero(title: str, note: str = "", seal: str = "", motto: str = "", verse: str
         src_html = f'<span class="hero-verse-src">{html.escape(verse_src)}</span>' if verse_src else ""
         verse_html = f'<div class="hero-verse">「{html.escape(verse)}」{src_html}</div>'
     st.markdown(
-        f'<div class="hero">'
+        '<div class="hero">'
         f'<div class="hero-head">{seal_html}<div class="hero-title">{title}</div></div>'
-        f'<div class="hero-orn" aria-hidden="true"><span class="hero-orn-line"></span>'
-        f'<span class="hero-orn-mark"></span><span class="hero-orn-line is-r"></span></div>'
+        '<div class="hero-orn" aria-hidden="true"><span class="hero-orn-line"></span>'
+        '<span class="hero-orn-mark"></span><span class="hero-orn-line is-r"></span></div>'
         f'{note_html}{motto_html}{verse_html}</div>',
         unsafe_allow_html=True,
     )
@@ -4900,8 +4906,8 @@ def ensure_log_schema() -> None:
     if changed:
         try:
             df.to_csv(LOG_FILE, index=False, encoding="utf-8-sig")
-        except Exception:
-            pass
+        except (OSError, ValueError) as _exc:
+            _warn('日志表回写失败', _exc)
 
 
 _LOG_LOCK = threading.Lock()
@@ -4932,8 +4938,8 @@ def _append_log_row(row: dict, path: str = "", columns: list = None) -> None:
         if acquired:
             try:
                 os.remove(lock_path)
-            except Exception:
-                pass
+            except OSError as _exc:
+                _warn('锁文件清理失败', _exc)
 
 
 TEACHER_FILE = "teachers.json"
@@ -4990,8 +4996,8 @@ def load_teacher_names() -> dict:
                 name = str(r.get("姓名") or "").strip()
                 if tid and name:
                     names[tid] = name
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError) as _exc:
+            _warn('教师名单读取失败', _exc)
     if os.path.exists(TEACHER_NAMES_FILE):
         try:
             with open(TEACHER_NAMES_FILE, "r", encoding="utf-8") as f:
@@ -5001,8 +5007,8 @@ def load_teacher_names() -> dict:
                     tid, name = str(k).strip(), str(v).strip()
                     if tid and name:
                         names[tid] = name
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError) as _exc:
+            _warn('教师姓名表读取失败', _exc)
     return names
 
 
@@ -5030,8 +5036,8 @@ def register_teacher_name(tid: str, name: str) -> None:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, TEACHER_NAMES_FILE)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('教师姓名表保存失败', _exc)
 
 
 def teacher_name_of(tid: str) -> str:
@@ -5061,8 +5067,8 @@ def _save_enroll(data: dict) -> None:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, ENROLL_FILE)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('选课关系保存失败', _exc)
 
 
 def _norm_tids(v) -> list:
@@ -5113,8 +5119,8 @@ def _load_enroll() -> dict:
                                 binds[c] = tids
                         if binds:
                             data["students"][sid] = binds
-        except Exception:
-            pass
+        except Exception as _exc:
+            _warn('选课关系迁移失败', _exc)
         if upgraded:
             _save_enroll(data)
         return data
@@ -5124,8 +5130,8 @@ def _load_enroll() -> dict:
             for sid in df.get("学号", pd.Series(dtype=str)).dropna().astype(str).str.strip().unique():
                 if sid:
                     data["students"][sid] = {DEFAULT_COURSE: [DEFAULT_TEACHER_ID]}
-    except Exception:
-        pass
+    except (OSError, ValueError) as _exc:
+        _warn('学习记录补建选课失败', _exc)
     _save_enroll(data)
     return data
 
@@ -5200,8 +5206,8 @@ def teachers_in_course(course: str = DEFAULT_COURSE) -> list:
         tids.update(_norm_tids(binds.get(course)))
     try:
         tids.update(load_teacher_names().keys())
-    except Exception:
-        pass
+    except Exception as _exc:
+        _warn('教师工号汇总失败', _exc)
     return sorted(tids)
 
 
@@ -5224,8 +5230,8 @@ def _save_reps(data: dict) -> None:
     try:
         with open(REP_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('答疑记录保存失败', _exc)
 
 
 def course_reps(course: str = DEFAULT_COURSE) -> list:
@@ -5287,8 +5293,8 @@ def log_record(kind: str, topic: str, summary: str, result: str, course: str = "
     try:
         with _LOG_LOCK:
             _append_log_row(row)
-    except Exception:
-        pass
+    except Exception as _exc:
+        _warn('答疑日志追加失败', _exc)
 
 
 VERIFY_LOG_FILE = "verify_events.csv"
@@ -5354,8 +5360,8 @@ def log_verify_event(topic: str, answer: str, cov: dict, passed: bool, tries: in
                 with open(VERIFY_LOG_FILE, "w", encoding="utf-8", newline="") as f:
                     f.write(",".join('"' + c + '"' for c in VERIFY_LOG_COLUMNS) + "\r\n")
             _append_log_row(row, VERIFY_LOG_FILE, VERIFY_LOG_COLUMNS)
-    except Exception:
-        pass
+    except Exception as _exc:
+        _warn('验证日志追加失败', _exc)
 
 
 def api_chat(prompt: str, temperature: float = 0.4, timeout: int = 45, model: str = ""):
@@ -9346,8 +9352,8 @@ def evidence_log(node: str, task_id: str, channel: str, answer: str, correct: bo
             else:
                 _migrate_evidence_schema()
             _append_log_row(row, path=EVIDENCE_FILE, columns=EVIDENCE_COLUMNS)
-    except Exception:
-        pass
+    except Exception as _exc:
+        _warn('证据日志追加失败', _exc)
 
 
 def load_evidence() -> pd.DataFrame:
@@ -9442,11 +9448,11 @@ def render_plkt_panel(frame) -> None:
         _conf = tr(
             f"基线（最上游薄弱节点，准确率 0.73）：{_base_txt}。"
             f"下表按根因分排序（准确率 0.56），当前 {_per_node_n:.1f} 题/节点，"
-            f"bootstrap 重选率约 0.52，未到 0.80 稳定线 —— 请当排查顺序，不要当诊断结论。",
+            "bootstrap 重选率约 0.52，未到 0.80 稳定线 —— 请当排查顺序，不要当诊断结论。",
             f"Baseline (most-upstream weak node, accuracy 0.73): {_base_txt}. "
             f"The list below is sorted by cause score (accuracy 0.56); at {_per_node_n:.1f} "
-            f"tasks/node the bootstrap reselection rate is about 0.52, below the 0.80 stability "
-            f"line — treat it as a triage order, not a diagnosis.",
+            "tasks/node the bootstrap reselection rate is about 0.52, below the 0.80 stability "
+            "line — treat it as a triage order, not a diagnosis.",
         )
         st.markdown(
             '<div class="lab-block-title">'
@@ -9605,7 +9611,7 @@ def render_plkt_panel(frame) -> None:
                 _spread_cn = "有效样本不足 2 人，暂不给出离散度。"
                 _spread_en = "Fewer than 2 students with enough evidence, so spread is not reported. "
             _sh_lines = "".join(
-                f'<div class="advice-meta">· '
+                '<div class="advice-meta">· '
                 f'{html.escape(_sid if lang() == "en" else _name_map.get(_sid, _sid))}'
                 f'　n={_n}　λ={_lam:.2f}'
                 + (
@@ -9635,7 +9641,7 @@ def render_plkt_panel(frame) -> None:
                     + "缩小掉的是噪声还是真实差异，需用留一交叉验证或与后续考试成绩的相关性来检验；"
                     "本系统尚未内置该检验，因此不宣称收缩提高了准确度。k 为经验设定值，非数据标定结果。",
                     f"λ = n/(n+{SHRINK_K:.0f}) where n is the number of knowledge points the "
-                    f"student has answered in this course. With a single knowledge point "
+                    "student has answered in this course. With a single knowledge point "
                     f"λ≈{1.0 / (1.0 + SHRINK_K):.2f}, so about 80% of the estimate comes from the "
                     "class baseline and only 20% from the student, which leaves very little "
                     "resolution; therefore n<2 is shown as 'too little evidence' without a "
@@ -9657,11 +9663,11 @@ def render_plkt_panel(frame) -> None:
         cause_note = tr(
             f"节点级：共 {len(events)} 条证据落在 {per_node} 个节点，平均每节点"
             f" {len(events) / per_node:.1f} 条，掌握度半宽约 ±{half_node:.2f}（约 {band_node} 档）。"
-            f"该精度只够判断「明显薄弱」，不宜逐个节点下结论，教学决策请看下面的知识块视图。",
+            "该精度只够判断「明显薄弱」，不宜逐个节点下结论，教学决策请看下面的知识块视图。",
             f"Node level: {len(events)} evidence rows over {per_node} nodes "
             f"({len(events) / per_node:.1f} each), mastery half-width about ±{half_node:.2f} "
             f"(~{band_node} bands). That supports 'clearly weak' only, not per-node conclusions; "
-            f"use the knowledge-block view below for decisions.",
+            "use the knowledge-block view below for decisions.",
         )
         block_rows = plkt_block_rows(events, course, _node_last_days(_first_attempt_only(group)))
         block_lines = []
@@ -10577,7 +10583,6 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
         )
         return
     pick = str(res.get("pick") or "")
-    dis = float(res.get("disagreement") or 0.0)
     mode = str(res.get("mode") or "fast")
     rel = res.get("reliability") or mas_prior_reliability()
     steps = int(res.get("reliab_steps") or 0)
@@ -10728,7 +10733,7 @@ def render_mas_panel(res: dict, scope: str = "student") -> None:
         role = tr("只做资格审查，不参与投票", "screens only, no vote") if a == "audit" else tr("参与投票", "votes")
         head = (
             f'<h4>{html.escape(mas_agent_name(a))}'
-            f'<span style="font-weight:400;font-size:12px;color:#8b929d">'
+            '<span style="font-weight:400;font-size:12px;color:#8b929d">'
             f'　{role}　{tr("历史准头", "track record")} {r_a:.2f}</span></h4>'
         )
         if plist:
@@ -11746,9 +11751,6 @@ def deep_verify_reply(topic: str, answer: str, passed: bool, feedback: str, ques
     hits, miss, marks = cov["hits"], cov["miss"], cov["marks"]
     hits = [_brief_point(h) for h in hits]
     miss = [_brief_point(m, 26) for m in miss]
-    ref_line = ""
-    if ref:
-        ref_line = f"\n\n参考：{ref}" if lang() == "zh" else f"\n\nReference: {ref}"
 
     if lang() == "en":
         out = []
@@ -12417,7 +12419,7 @@ def _svg_radar_html(series: list, title: str) -> str:
         elif shape == "cross":
             mid = f'<path d="M10 5H16M13 2V8" stroke="{color}" stroke-width="2.2" stroke-linecap="round"/>'
         return (
-            f'<svg width="26" height="10" viewBox="0 0 26 10" style="flex:0 0 26px">'
+            '<svg width="26" height="10" viewBox="0 0 26 10" style="flex:0 0 26px">'
             f'<line x1="0" y1="5" x2="26" y2="5" stroke="{color}" stroke-width="2.4"{dash_attr}/>{mid}</svg>'
         )
 
@@ -14420,8 +14422,8 @@ def add_intervention(sid: str, way: str, note: str = "", teacher: str = "") -> d
     try:
         with open(INSP_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('消息保存失败', _exc)
     return rec
 
 
@@ -14456,8 +14458,8 @@ def add_teacher_message(sid: str, content: str, teacher: str = "", tid: str = ""
     try:
         with open(MSG_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('消息发送失败', _exc)
     return rec
 
 
@@ -14498,8 +14500,8 @@ def mark_teacher_messages_read(sid: str, course: str = "") -> None:
         try:
             with open(MSG_FILE, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError) as _exc:
+            _warn('已读状态保存失败', _exc)
 
 
 def unread_message_count(sid: str, course: str = "") -> int:
@@ -14535,8 +14537,8 @@ def _save_suggestions(rows: list) -> None:
     try:
         with open(SUGG_FILE, "w", encoding="utf-8") as f:
             json.dump(rows, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('建议保存失败', _exc)
 
 
 def add_suggestion(sid: str, name: str, anonymous: bool, category: str, content: str, course: str = "") -> dict:
@@ -14799,7 +14801,7 @@ def render_teacher_inbox(sid: str, course: str) -> None:
             f'<div class="msg-head"><b>{html.escape(str(rec.get("教师") or tr("任课老师", "Teacher")))}</b>'
             f' · {html.escape(str(rec.get("时间", "")))} · {html.escape(course_txt)}{badge}</div>'
             f'<div class="msg-body">{html.escape(str(rec.get("内容", "")))}</div>'
-            f"</div>"
+            "</div>"
         )
 
     with st.expander(head, expanded=bool(unread)):
@@ -14884,7 +14886,7 @@ def render_student_advice() -> None:
             tr(
                 f"已写 {len(str(_body or ''))} / 500 字 · 提交后出现在教师端「07 学生建议」，老师回复后这里会显示。",
                 f"{len(str(_body or ''))} / 500 characters · it shows up in the teacher's “07 Student suggestions”; "
-                f"replies appear here.",
+                "replies appear here.",
             )
         )
     if _send:
@@ -14931,7 +14933,7 @@ def render_student_advice() -> None:
             _reply_html = ""
             if _r.get("回复"):
                 _reply_html = (
-                    f'<div class="msg-card"><div class="msg-head"><b>'
+                    '<div class="msg-card"><div class="msg-head"><b>'
                     f'{html.escape(str(_r.get("回复人") or tr("任课老师", "Teacher")))}</b>'
                     f' · {html.escape(str(_r.get("回复时间", "")))}'
                     + (f'<span class="msg-badge">{tr("新", "new")}</span>' if not _r.get("已读") else "")
@@ -15002,12 +15004,12 @@ def reset_demo_state() -> list:
             try:
                 os.remove(name)
                 removed.append(name)
-            except Exception:
-                pass
+            except OSError as _exc:
+                _warn('演示数据删除失败', _exc)
     try:
         seed_demo_evidence()
-    except Exception:
-        pass
+    except Exception as _exc:
+        _warn('演示证据初始化失败', _exc)
     try:
         with open(ENROLL_FILE, "w", encoding="utf-8") as f:
             json.dump(
@@ -15016,13 +15018,13 @@ def reset_demo_state() -> list:
                 ensure_ascii=False,
                 indent=2,
             )
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('演示选课写入失败', _exc)
     try:
         with open(TEACHER_NAMES_FILE, "w", encoding="utf-8") as f:
             json.dump({DEMO_TEACHER_ID: DEMO_TEACHER_NAME_ZH}, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('演示教师写入失败', _exc)
     try:
         if os.path.exists(LOG_FILE):
             with open(LOG_FILE, "r", encoding="utf-8", newline="") as f:
@@ -15030,8 +15032,8 @@ def reset_demo_state() -> list:
             if len(lines) > SEED_LOG_LINES:
                 with open(LOG_FILE, "w", encoding="utf-8", newline="") as f:
                     f.writelines(lines[:SEED_LOG_LINES])
-    except Exception:
-        pass
+    except (OSError, ValueError) as _exc:
+        _warn('演示日志裁剪失败', _exc)
     return removed
 
 
@@ -15070,8 +15072,8 @@ def add_submission(sid: str, name: str, task: dict, answer: str, result: str) ->
     try:
         with open(SUB_FILE, "w", encoding="utf-8") as f:
             json.dump(rows, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    except (OSError, ValueError, TypeError) as _exc:
+        _warn('演示提交写入失败', _exc)
 
 
 def my_submissions(sid: str) -> dict:
@@ -15282,8 +15284,8 @@ def load_topic_pack() -> dict:
                     "count": len(rules),
                     "built_at": str(data.get("built_at") or ""),
                 }
-        except Exception:
-            pass
+        except Exception as _exc:
+            _warn('课程包元数据读取失败', _exc)
     TOPIC_PACK_META.clear()
     TOPIC_PACK_META.update(meta)
     return meta
@@ -15598,7 +15600,7 @@ def render_pack_manager() -> None:
 
     rows = draft.get("topics", [])
     st.markdown(
-        f'<div class="lab-block-title">'
+        '<div class="lab-block-title">'
         + tr(
             f"抽取结果草稿（{len(rows)} 个知识点，启用前请核对）",
             f"Draft result ({len(rows)} knowledge points — review before enabling)",
@@ -16810,13 +16812,13 @@ def render_support(frame) -> None:
     high = sum(1 for t in targets if t["风险等级"] == "高")
     topics = sorted({t["卡点知识点"] for t in targets})
     st.markdown(
-        f'<div class="stat-grid">'
+        '<div class="stat-grid">'
         f'<div class="stat-card"><div class="stat-label">{tr("需帮扶学生", "Needs support")}</div>'
         f'<div class="stat-value">{len(targets)}</div>'
         f'<div class="stat-note">{tr("人（已触发规则）", "students flagged")}</div></div>'
         f'<div class="stat-card"><div class="stat-label">{tr("高风险", "High risk")}</div>'
         f'<div class="stat-value">{high}</div>'
-        f'<div class="stat-note">'
+        '<div class="stat-note">'
         f'{tr("连续 3 次以上未通过或正确率 &lt; 40%", "3+ consecutive failures or accuracy &lt; 40%")}</div></div>'
         f'<div class="stat-card"><div class="stat-label">{tr("卡点覆盖", "Blockers covered")}</div>'
         f'<div class="stat-value">{len(topics)}</div>'
@@ -16824,7 +16826,7 @@ def render_support(frame) -> None:
         f'<div class="stat-card"><div class="stat-label">{tr("代答拦截", "Answer blocking")}</div>'
         f'<div class="stat-value">{sum(t["代答拦截"] for t in targets)}</div>'
         f'<div class="stat-note">{tr("次（该群体）", "events (this group)")}</div></div>'
-        f"</div>",
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -16990,21 +16992,21 @@ def render_support(frame) -> None:
                     f'{t["提问次数"]} questions · {t["实验次数"]} experiments · '
                     f'{t["代答拦截"]} answer-blocking events',
                 )
-                + f'</div>'
-                f'<div class="advice-card" style="margin-top:8px">'
+                + '</div>'
+                '<div class="advice-card" style="margin-top:8px">'
                 f'<div class="advice-name">{tr("建议介入方式", "Suggested intervention")}</div>'
                 f'<ul class="advice-list"><li>{html.escape(support_field(t, "建议介入方式"))}</li></ul>'
                 f'<div class="advice-name" style="margin-top:8px">{tr("谈话切入点", "Talking point")}</div>'
                 f'<ul class="advice-list"><li>{html.escape(support_field(t, "谈话切入点"))}</li></ul>'
                 f'<div class="advice-name" style="margin-top:8px">{tr("推荐材料", "Recommended material")}</div>'
                 f'<ul class="advice-list"><li>{html.escape(support_field(t, "推荐材料"))}</li></ul>'
-                f'<div class="advice-meta" style="margin-top:8px">'
+                '<div class="advice-meta" style="margin-top:8px">'
                 + tr(
                     f'典型误区：{html.escape(support_field(t, "典型误区"))}',
                     f'Typical misconception: {html.escape(support_field(t, "典型误区"))}',
                 )
-                + f"</div>"
-                f"</div>",
+                + "</div>"
+                "</div>",
                 unsafe_allow_html=True,
             )
 
@@ -17304,10 +17306,10 @@ def render_my_data() -> None:
     )
     st.markdown(
         '<div class="info-card">'
-        f'<div class="info-card-label">'
+        '<div class="info-card-label">'
         f'{tr(f"当前学科《{html.escape(course_mine)}》· 授课教师", f"Current course · {html.escape(course_label(course_mine))} · Teacher")}'
         '</div>'
-        f'<div class="info-card-main">'
+        '<div class="info-card-main">'
         f'{("、".join(html.escape(teacher_label(t)) for t in tids_mine)) if tids_mine else tr("未绑定授课教师", "No teacher bound")}'
         '</div>'
         '<div class="info-card-note">'
@@ -17426,7 +17428,7 @@ def render_my_data() -> None:
         exps = int((mine["交互类型"].isin(["图像实验", "算法实验"])).sum())
         blocks = int((mine["交互类型"] == "代答拦截").sum())
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
             f'<div class="stat-value">{len(mine)}</div><div class="stat-note">{tr("条", "rows")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("提问", "Questions")}</div>'
@@ -17435,7 +17437,7 @@ def render_my_data() -> None:
             f'<div class="stat-value">{exps}</div><div class="stat-note">{tr("次", "times")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("被拦截代答", "Answer-only blocks")}</div>'
             f'<div class="stat-value">{blocks}</div><div class="stat-note">{tr("次", "times")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         _lv_mine = question_level_stats(mine)
@@ -18282,7 +18284,7 @@ def _ds_trace(kind: str, arr: list, target=None):
                 if a[root] < a[child]:
                     a[root], a[child] = a[child], a[root]
                     swap_n += 1
-                    rows.append((tr(f"交换：大顶堆要求父不小于子", "swap: a max-heap keeps parents ≥ children"),
+                    rows.append((tr("交换：大顶堆要求父不小于子", "swap: a max-heap keeps parents ≥ children"),
                                  " · ".join(map(str, a))))
                     root = child
                 else:
@@ -18398,20 +18400,20 @@ def render_ds_lab() -> None:
     _stat_2_label = tr("命中", "Found") if _is_search else tr("交换/移动次数", "Swaps / moves")
     _stat_2_value = (tr("是", "yes") if stat["ok"] else tr("否", "no")) if _is_search else stat["swap"]
     st.markdown(
-        f'<div class="stat-grid">'
+        '<div class="stat-grid">'
         f'<div class="stat-card"><div class="stat-label">{tr("比较次数", "Comparisons")}</div>'
         f'<div class="stat-value">{stat["cmp"]}</div>'
         f'<div class="stat-note">{tr("每一步比较都记在下方表格里", "every comparison is a row below")}</div></div>'
         f'<div class="stat-card"><div class="stat-label">{_stat_2_label}</div>'
         f'<div class="stat-value">{_stat_2_value}</div>'
-        f'<div class="stat-note">'
+        '<div class="stat-note">'
         + (tr("数据规模 n = ", "n = ") + str(stat["n"]))
         + "</div></div>"
         f'<div class="stat-card"><div class="stat-label">{tr("结果序列", "Result")}</div>'
-        f'<div class="stat-value" style="font-size:15px">'
+        '<div class="stat-value" style="font-size:15px">'
         + " ".join(map(str, sorted(arr)))
         + f'</div><div class="stat-note">{tr("排序后（查找时保持有序）", "sorted (kept ordered for search)")}</div></div>'
-        f"</div>",
+        "</div>",
         unsafe_allow_html=True,
     )
 
@@ -19229,7 +19231,7 @@ def render_la_lab() -> None:
                 f"U 的对角元之积 = 行列式 {_la_num(det_u)}。",
                 f"Check: ‖P·A − L·U‖∞ = {dev:.3e} < 1e-9, {'pass' if passed else 'fail'}. "
                 "P only permutes rows (exactly one 1 per row), L is unit lower triangular and stores the "
-                f"multipliers, U is the upper triangular result, and the product of U's diagonal equals the "
+                "multipliers, U is the upper triangular result, and the product of U's diagonal equals the "
                 f"determinant {_la_num(det_u)}.",
             )
         elif op == "最小二乘直线拟合":
@@ -19397,7 +19399,7 @@ def render_la_lab() -> None:
     # ---- 新增操作专属视图：逐步消元表 / 拟合散点图（只在对应操作下出现，既有卡片保持原样）----
     if op == "行阶梯形 RREF（逐步）":
         st.markdown(
-            f'<div class="lab-cap">'
+            '<div class="lab-cap">'
             + tr("逐步消元记录（每行一次初等行变换；当前矩阵压成单行，便于逐行对照）",
                  "Elimination log (one elementary row operation per row; each matrix is flattened to one line "
                  "so the rows line up)")
@@ -19427,7 +19429,7 @@ def render_la_lab() -> None:
         )
     elif op == "最小二乘直线拟合" and la_fit is not None:
         st.markdown(
-            f'<div class="lab-cap">'
+            '<div class="lab-cap">'
             + tr("散点与拟合直线（按真实数据比例绘制）",
                  "Scatter points and the fitted line (drawn to the true data scale)")
             + "</div>",
@@ -19443,7 +19445,7 @@ def render_la_lab() -> None:
 
     det_a = float(_np.linalg.det(mat_a)) if rows_a == cols_a else float("nan")
     st.markdown(
-        f'<div class="gd-kpi-grid">'
+        '<div class="gd-kpi-grid">'
         f'<div class="gd-kpi is-accent"><div class="gd-kpi-label">{tr("矩阵尺寸", "Shape")}</div>'
         f'<div class="gd-kpi-val">{rows_a}×{cols_a}</div>'
         f'<div class="gd-kpi-note">{tr("行 × 列", "rows × columns")}</div></div>'
@@ -19451,9 +19453,9 @@ def render_la_lab() -> None:
         f'<div class="gd-kpi-val">{int(_np.linalg.matrix_rank(mat_a))}</div>'
         f'<div class="gd-kpi-note">{tr("独立方向数", "independent directions")}</div></div>'
         f'<div class="gd-kpi"><div class="gd-kpi-label">{tr("行列式 |A|", "Determinant")}</div>'
-        f'<div class="gd-kpi-val" style="font-size:20px">'
+        '<div class="gd-kpi-val" style="font-size:20px">'
         f'{_la_num(det_a) if rows_a == cols_a else "—"}</div>'
-        f'<div class="gd-kpi-note">'
+        '<div class="gd-kpi-note">'
         + (tr("为 0 则不可逆", "zero means singular") if rows_a == cols_a else tr("非方阵无行列式", "not a square matrix"))
         + "</div></div></div>",
         unsafe_allow_html=True,
@@ -19503,7 +19505,7 @@ def render_la_lab() -> None:
             st.caption(
                 tr(f"验算：用「逐行乘逐列」的手写循环重算 A×B，与上方结果逐元素最大偏差 {dev:.2e} < 1e-9，"
                    f"{'通过' if dev < 1e-9 else '不通过'}。",
-                   f"Check: recomputing A×B with a hand-written row-by-column loop gives a maximum element-wise "
+                   "Check: recomputing A×B with a hand-written row-by-column loop gives a maximum element-wise "
                    f"deviation of {dev:.2e} from the result above, so {'pass' if dev < 1e-9 else 'fail'} "
                    "(threshold 1e-9).")
             )
@@ -20041,7 +20043,7 @@ def render_phys_lab() -> None:
         )
         # 动量守恒核对：碰前 / 碰后总动量与偏差
         st.markdown(
-            f'<div class="gd-formula">'
+            '<div class="gd-formula">'
             + html.escape(tr(
                 f"动量守恒核对：碰前 p = m₁u₁ + m₂u₂ = {_cres['p_before']:.4f} kg·m/s，"
                 f"碰后 p′ = m₁v₁′ + m₂v₂′ = {_cres['p_after']:.4f} kg·m/s，"
@@ -20176,7 +20178,7 @@ def render_phys_lab() -> None:
 
     # ---------- 不确定度与误差传递（与所选模型无关，独立成块） ----------
     st.markdown(
-        f'<div class="gd-report"><div class="gd-report-title">'
+        '<div class="gd-report"><div class="gd-report-title">'
         f'{tr("不确定度与误差传递", "Uncertainty & error propagation")}</div>'
         + html.escape(tr(
             "两路测量合成一路结果：加减法看绝对不确定度，乘除法看相对不确定度。改数即时算，不需要点按钮。",
@@ -20305,10 +20307,10 @@ def render_phys_lab() -> None:
             st.markdown(f'<div class="gd-formula">{html.escape(_u_rule)}</div>', unsafe_allow_html=True)
         _u_write = _phys_unc_write(_u_val, _u_abs)
         st.markdown(
-            f'<div class="gd-formula">'
+            '<div class="gd-formula">'
             f'{html.escape(tr(f"规范写法（值与不确定度各留 3 位有效数字）：{_u_op} = {_u_write}",
                               f"Reported value (3 significant figures each): {_u_op} = {_u_write}"))}'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
 
@@ -20889,7 +20891,7 @@ def render_math_lab() -> None:
         _cc1, _cc2, _cc3 = st.columns([0.05, 0.78, 0.17])
         with _cc1:
             st.markdown(
-                f'<div style="width:14px;height:14px;border-radius:4px;background:'
+                '<div style="width:14px;height:14px;border-radius:4px;background:'
                 f'{_MATH_COLORS[_si % len(_MATH_COLORS)]};margin-top:12px"></div>',
                 unsafe_allow_html=True,
             )
@@ -21241,8 +21243,8 @@ def render_math_lab() -> None:
 
     if _base is not None:
         st.markdown(
-            f'<div class="stat-grid">'
-            f'<div class="stat-card"><div class="stat-label">'
+            '<div class="stat-grid">'
+            '<div class="stat-card"><div class="stat-label">'
             f'{tr(f"定积分 ∫[{c_use:.2f}, {d_use:.2f}]", f"Integral over [{c_use:.2f}, {d_use:.2f}]")}</div>'
             f'<div class="stat-value">{area:.4f}</div>'
             f'<div class="stat-note">{tr("梯形法数值解，蓝色为正面积、橙色为负面积", "Trapezoid rule; blue is the positive area, orange the negative one")}</div></div>'
@@ -21255,19 +21257,19 @@ def render_math_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("最小值点", "Minimum")}</div>'
             f'<div class="stat-value">{"—" if not lo_pt else f"{lo_pt[1]:.3f}"}</div>'
             f'<div class="stat-note">{"—" if not lo_pt else f"x = {lo_pt[0]:.3f}"}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("曲线条数", "Curves")}</div>'
             f'<div class="stat-value">{len(_curves)}</div>'
             f'<div class="stat-note">{tr("当前只有隐函数图像，不计算定积分与极值", "implicit only: no integral or extrema")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("绘图区间", "Plot range")}</div>'
             f'<div class="stat-value">[{a_val:.2f}, {b_val:.2f}]</div>'
             f'<div class="stat-note">{tr("滚轮缩放、拖拽平移、双击复位", "scroll to zoom, drag to pan, double-click to reset")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
 
@@ -21527,7 +21529,7 @@ def render_prog_lab() -> None:
         try:
             _val = _prog_eval(_expr)
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("求值结果", "Result")}</div>'
                 f'<div class="stat-value" style="font-size:22px">{html.escape(repr(_val))}</div>'
                 f'<div class="stat-note">{tr("按 Python 真实规则计算", "evaluated by real Python rules")}</div></div>'
@@ -21537,7 +21539,7 @@ def render_prog_lab() -> None:
                 f'<div class="stat-card"><div class="stat-label">{tr("表达式长度", "Length")}</div>'
                 f'<div class="stat-value">{len(str(_expr))}</div>'
                 f'<div class="stat-note">{tr("字符数", "characters")}</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             _log_summary = f"{_expr} → {_val!r}（{type(_val).__name__}）"
@@ -21595,7 +21597,7 @@ def render_prog_lab() -> None:
         _rows = [(b, _prog_base_str(_num, b), len(_prog_base_str(_num, b).lstrip("-"))) for b in (2, 8, 10, 16)]
         _parity = tr("偶数", "even") if _num % 2 == 0 else tr("奇数", "odd")
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("目标进制结果", "In target base")}</div>'
             f'<div class="stat-value" style="font-size:22px">{html.escape(_prog_base_str(_num, _base))}</div>'
             f'<div class="stat-note">{tr(f"{_base} 进制 · 逐位取余", f"base {_base} · repeated remainder")}</div></div>'
@@ -21605,7 +21607,7 @@ def render_prog_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("奇偶", "Parity")}</div>'
             f'<div class="stat-value" style="font-size:22px">{html.escape(_parity)}</div>'
             f'<div class="stat-note">{tr("只看最低位", "decided by the lowest bit")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -21644,7 +21646,7 @@ def render_prog_lab() -> None:
             _spaces = sum(1 for ch in _txt if ch.isspace())
             _others = len(_txt) - _letters - _digits - _spaces
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("字母", "Letters")}</div>'
                 f'<div class="stat-value">{_letters}</div><div class="stat-note">isalpha()</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("数字", "Digits")}</div>'
@@ -21653,7 +21655,7 @@ def render_prog_lab() -> None:
                 f'<div class="stat-value">{_spaces}</div><div class="stat-note">isspace()</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("其他", "Others")}</div>'
                 f'<div class="stat-value">{_others}</div><div class="stat-note">{tr("标点等", "punctuation etc.")}</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             _log_summary = f"字符统计：字母 {_letters}、数字 {_digits}、空白 {_spaces}、其他 {_others}"
@@ -21684,9 +21686,9 @@ def render_prog_lab() -> None:
             else:
                 _out = _txt.strip()
             st.markdown(
-                f'<div class="info-card"><div class="info-card-label">'
+                '<div class="info-card"><div class="info-card-label">'
                 + html.escape(tr(_op, PROG_STROP_EN.get(_op, _op)))
-                + f'</div><div class="info-card-main" style="font-family:ui-monospace,Consolas,monospace;'
+                + '</div><div class="info-card-main" style="font-family:ui-monospace,Consolas,monospace;'
                 f'font-size:15px;word-break:break-all">{html.escape(_out) or tr("（空串）", "(empty)")}</div>'
                 f'<div class="info-card-note">{tr(f"原串长度 {len(_txt)} → 结果长度 {len(_out)}", f"input length {len(_txt)} → output length {len(_out)}")}'
                 "</div></div>",
@@ -21810,7 +21812,7 @@ def render_prog_lab() -> None:
         _calls = len(_ev) // 2
         _maxd = max([_e[3] for _e in _ev] or [1])
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("总调用次数", "Total calls")}</div>'
             f'<div class="stat-value">{_calls}</div>'
             f'<div class="stat-note">{tr("每次进入与返回各记一次事件", "each entry and return is one event")}</div></div>'
@@ -21820,7 +21822,7 @@ def render_prog_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("递归结果值", "Result")}</div>'
             f'<div class="stat-value">{html.escape(str(_val))}</div>'
             f'<div class="stat-note">{html.escape(_val_label)}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
 
@@ -21897,16 +21899,16 @@ def render_prog_lab() -> None:
         _note_x = tr(f"{_bw} 位补码 · 十六进制", f"{_bw}-bit twos complement, hex") + f" {_hex_x}"
         _note_y = tr(f"{_bw} 位无符号 · 十六进制", f"{_bw}-bit unsigned, hex") + f" {_hex_y}"
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("x 的二进制", "Binary of x")}</div>'
-            f'<div class="stat-value" style="font-size:16px;font-family:ui-monospace,Consolas,monospace;word-break:break-all">'
+            '<div class="stat-value" style="font-size:16px;font-family:ui-monospace,Consolas,monospace;word-break:break-all">'
             f'{html.escape(_bits_of(_bx, _bw))}</div>'
             f'<div class="stat-note">{html.escape(_note_x)}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("y 的二进制", "Binary of y")}</div>'
-            f'<div class="stat-value" style="font-size:16px;font-family:ui-monospace,Consolas,monospace;word-break:break-all">'
+            '<div class="stat-value" style="font-size:16px;font-family:ui-monospace,Consolas,monospace;word-break:break-all">'
             f'{html.escape(_bits_of(_by, _bw))}</div>'
             f'<div class="stat-note">{html.escape(_note_y)}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
 
@@ -22176,7 +22178,7 @@ def render_prog_lab() -> None:
                     _flags[_j] = False
         _primes = [i for i in range(2, _n + 1) if _flags[i]]
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("范围内整数", "Numbers")}</div>'
             f'<div class="stat-value">{max(0, _n - 1)}</div><div class="stat-note">2 ~ {_n}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("素数个数", "Primes")}</div>'
@@ -22184,7 +22186,7 @@ def render_prog_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("最大素数", "Largest")}</div>'
             f'<div class="stat-value">{(_primes[-1] if _primes else 0)}</div>'
             f'<div class="stat-note">{tr("不超过上限", "not above the bound")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         _cells = "".join(
@@ -22827,7 +22829,7 @@ def render_english_lab() -> None:
         _gloss = html.escape(_item["zh"]) if lang() == "zh" else ""
         st.markdown(
             f'<div class="info-card"><div class="info-card-label">{tr("跟读目标句", "Target sentence")}</div>'
-            f'<div class="info-card-main" style="font-size:17px;line-height:1.7">'
+            '<div class="info-card-main" style="font-size:17px;line-height:1.7">'
             f'{html.escape(_item["text"])}</div>'
             f'<div class="info-card-note">{_gloss}</div></div>',
             unsafe_allow_html=True,
@@ -22856,7 +22858,7 @@ def render_english_lab() -> None:
             _fb_zh = "先只练重音位置：把实词标出来打拍子，读顺了再管语调与连读。"
             _fb_en = "Start with stress only: mark the content words and beat them out, then add intonation."
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("自评得分", "Self-check score")}</div>'
             f'<div class="stat-value">{_score}<small>/100</small></div>'
             f'<div class="stat-note">{tr(f"命中 {len(_hit)} / {len(ENG_SPEAK_CHECKS)} 项", f"{len(_hit)} of {len(ENG_SPEAK_CHECKS)} items")}</div></div>'
@@ -22866,7 +22868,7 @@ def render_english_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("建议时长", "Suggested length")}</div>'
             f'<div class="stat-value">{max(3, round(len(_eng_words(_item["text"])) / 2.4))}</div>'
             f'<div class="stat-note">{tr("秒（约 145 词/分）", "sec (about 145 wpm)")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         notice(tr(_fb_zh, _fb_en), "info" if _score >= 50 else "warn")
@@ -22884,11 +22886,11 @@ def render_english_lab() -> None:
         _to_zh = not re.search(r"[\u4e00-\u9fff]", _item["src"])
         _dir_label = tr("译成汉语", "Translate into Chinese") if _to_zh else tr("译成英语", "Translate into English")
         st.markdown(
-            f'<div class="info-card"><div class="info-card-label">'
+            '<div class="info-card"><div class="info-card-label">'
             f'{html.escape(_dir_label)}'
-            f'</div><div class="info-card-main" style="font-size:16px;line-height:1.7">'
+            '</div><div class="info-card-main" style="font-size:16px;line-height:1.7">'
             f'{html.escape(_item["src"])}</div>'
-            f'<div class="info-card-note">'
+            '<div class="info-card-note">'
             + tr(
                 "先断开主干与修饰成分，再按目标语言的语序重排；固定搭配要整体译。",
                 "Split the main clause from its modifiers first, then reorder them the way the target "
@@ -22912,7 +22914,7 @@ def render_english_lab() -> None:
         _rate = round(len(_hit_keys) / max(1, len(_item["keys"])) * 100)
         _dir_val = tr("英 → 汉", "EN → ZH") if _to_zh else tr("汉 → 英", "ZH → EN")
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("要点覆盖", "Key-point coverage")}</div>'
             f'<div class="stat-value">{_rate}<small>%</small></div>'
             f'<div class="stat-note">{tr(f"命中 {len(_hit_keys)} / {len(_item['keys'])}", f"{len(_hit_keys)} of {len(_item['keys'])}")}</div></div>'
@@ -22922,7 +22924,7 @@ def render_english_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("方向", "Direction")}</div>'
             f'<div class="stat-value" style="font-size:18px">{html.escape(_dir_val)}</div>'
             f'<div class="stat-note">{tr("同题可反复改译", "revise as often as you like")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         if _miss_keys:
@@ -22938,9 +22940,9 @@ def render_english_lab() -> None:
             st.markdown(
                 '<div class="info-card"><div class="info-card-label">'
                 + tr("参考译文", "Reference translation")
-                + f'</div><div class="info-card-main" style="font-size:15px;line-height:1.75">'
+                + '</div><div class="info-card-main" style="font-size:15px;line-height:1.75">'
                 f'{html.escape(_item["ref"])}</div>'
-                f'<div class="info-card-note">'
+                '<div class="info-card-note">'
                 + tr(
                     "对照时只看两件事：主干是否清楚、修饰成分的位置是否自然。",
                     "Compare two things only: is the main clause clear, and are the modifiers placed naturally.",
@@ -22960,11 +22962,11 @@ def render_english_lab() -> None:
         )
         _p = ENG_READING[int(_i)]
         st.markdown(
-            f'<div class="info-card"><div class="info-card-label">'
+            '<div class="info-card"><div class="info-card-label">'
             f'{html.escape(tr(_p["title"][0], _p["title"][1]))}</div>'
-            f'<div class="info-card-main" style="font-size:15px;line-height:1.85">'
+            '<div class="info-card-main" style="font-size:15px;line-height:1.85">'
             f'{html.escape(_p["text"])}</div>'
-            f'<div class="info-card-note">'
+            '<div class="info-card-note">'
             + tr("共 3 题，选完后点「提交判分」。", "Three questions — answer them, then click Submit.")
             + "</div></div>",
             unsafe_allow_html=True,
@@ -23064,7 +23066,7 @@ def render_english_lab() -> None:
                     _cap += 1
             _comma = len(re.findall(r",(?=[A-Za-z])", str(_txt)))
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("词数", "Words")}</div>'
                 f'<div class="stat-value">{len(_words)}</div>'
                 f'<div class="stat-note">{tr("个单词", "tokens")}</div></div>'
@@ -23083,7 +23085,7 @@ def render_english_lab() -> None:
                 f'<div class="stat-card"><div class="stat-label">{tr("连接词", "Connectors")}</div>'
                 f'<div class="stat-value">{len(_used)}</div>'
                 f'<div class="stat-note">{tr(f"每百词 {_dens} 次", f"{_dens} per 100 words")}</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             _rows = []
@@ -23289,7 +23291,7 @@ def render_english_lab() -> None:
         _right = sum(1 for _v in _gst.values() if _v)
         _rate = round(_right / _done * 100) if _done else 0
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("已答", "Answered")}</div>'
             f'<div class="stat-value">{_done}<small>/{len(ENG_GRAMMAR)}</small></div>'
             f'<div class="stat-note">{tr("已判分的题目", "questions judged")}</div></div>'
@@ -23299,7 +23301,7 @@ def render_english_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("正确率", "Accuracy")}</div>'
             f'<div class="stat-value">{_rate}<small>%</small></div>'
             f'<div class="stat-note">{tr("跨题累计", "cumulative")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.caption(
@@ -23357,7 +23359,7 @@ def render_english_lab() -> None:
         _cright = sum(1 for _v in _cst.values() if _v)
         _crate = round(_cright / _cdone * 100) if _cdone else 0
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("已答", "Answered")}</div>'
             f'<div class="stat-value">{_cdone}<small>/{len(ENG_COLLOCATIONS)}</small></div>'
             f'<div class="stat-note">{tr("已判分的搭配", "collocations judged")}</div></div>'
@@ -23367,7 +23369,7 @@ def render_english_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("正确率", "Accuracy")}</div>'
             f'<div class="stat-value">{_crate}<small>%</small></div>'
             f'<div class="stat-note">{tr("跨题累计", "cumulative")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.caption(
@@ -23480,7 +23482,7 @@ def render_english_lab() -> None:
         )
         _acc, _miss = _eng_coverage(_text, _dict)
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("听写准确率", "Dictation accuracy")}</div>'
             f'<div class="stat-value">{_acc:.0f}<small>%</small></div>'
             f'<div class="stat-note">{tr("按单词匹配", "word-level match")}</div></div>'
@@ -23490,14 +23492,14 @@ def render_english_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("句子长度", "Length")}</div>'
             f'<div class="stat-value">{len(_eng_words(_text))}</div>'
             f'<div class="stat-note">{tr("个单词", "words")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         if st.checkbox(tr("对照原文与译文", "Show the script and translation"), key=f"eng_listen_show_{int(_i)}"):
             st.markdown(
                 '<div class="info-card"><div class="info-card-label">'
                 + tr("原文", "Script")
-                + f'</div><div class="info-card-main" style="font-size:15px;line-height:1.8">'
+                + '</div><div class="info-card-main" style="font-size:15px;line-height:1.8">'
                 f'{html.escape(_text)}</div>'
                 f'<div class="info-card-note">{html.escape(_zh) if lang() == "zh" else ""}</div></div>',
                 unsafe_allow_html=True,
@@ -25016,7 +25018,7 @@ def render_career_lab() -> None:
                             f"可优先看 {_hubs[0]} 等地的岗位，或先争取远程 / 驻场项目。",
                             f"{_city['raw']} is not a main hub for this role; local openings are fewer. "
                             f"Look at {tr(_hubs[0], CAREER_CITY_NAME_EN.get(_hubs[0], _hubs[0]))} and similar, "
-                            f"or aim for remote / on-site project roles first.",
+                            "or aim for remote / on-site project roles first.",
                         )
                     )
                     + "</div>"
@@ -25055,7 +25057,7 @@ def render_career_lab() -> None:
                     f"下一步：拿「{tr(_best['job']['name'], _best['job']['en'])}」去招聘平台抓 5 条 JD，"
                     f"把要求分成「已具备 / 半年可补 / 需要长期」三档，再把「{_best['job']['gap']}」写进本周计划。",
                     f"Next: pull five real posts for {_best['job']['en']}, sort requirements into have / fixable in "
-                    f"six months / long-term, then put the gap into this week's plan.",
+                    "six months / long-term, then put the gap into this week's plan.",
                 ),
                 "info",
             )
@@ -25112,7 +25114,7 @@ def render_career_lab() -> None:
         _low = _rank[-1]
         _code3 = "".join(t[0] for t in _top)
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("霍兰德前三代码", "Top three codes")}</div>'
             f'<div class="stat-value" style="font-size:26px">{_code3}</div>'
             f'<div class="stat-note">{tr("按得分排序", "sorted by score")}</div></div>'
@@ -25122,7 +25124,7 @@ def render_career_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("相对最弱", "Weakest")}</div>'
             f'<div class="stat-value" style="font-size:20px">{tr(_low[1], _low[2])}</div>'
             f'<div class="stat-note">{tr("不必补短板，先放大长板", "grow the strength first")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -25137,9 +25139,9 @@ def render_career_lab() -> None:
         )
         notice(
             tr(
-                f"下一步：选上面最想试的一个方向，去招聘平台抓 5 条 JD，看它每天做什么；"
+                "下一步：选上面最想试的一个方向，去招聘平台抓 5 条 JD，看它每天做什么；"
                 f"再用「{tr(_top[0][1], _top[0][2])}」的优势写出一句能力证据。",
-                f"Next: pick one direction above, pull five real job posts and see what the daily work is; then "
+                "Next: pick one direction above, pull five real job posts and see what the daily work is; then "
                 f"write one evidence sentence for your {tr(_top[0][1], _top[0][2])} strength.",
             ),
             "info",
@@ -25157,16 +25159,16 @@ def render_career_lab() -> None:
         _j = CAREER_JOBS[_job]
         st.markdown(
             f'<div class="lab-block-title">{html.escape(tr(_job, _j["en"]))}</div>'
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("入门门槛", "Entry bar")}</div>'
-            f'<div class="stat-value" style="font-size:16px;line-height:1.5">'
+            '<div class="stat-value" style="font-size:16px;line-height:1.5">'
             f'{html.escape(tr(_j["threshold"], _j.get("threshold_en", _j["threshold"])))}</div>'
             f'<div class="stat-note">{tr("招聘方最常设的硬条件", "the usual hard requirement")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("薪水区间（参考）", "Salary band (ref.)")}</div>'
-            f'<div class="stat-value" style="font-size:15px;line-height:1.5">'
+            '<div class="stat-value" style="font-size:15px;line-height:1.5">'
             f'{html.escape(tr(_j["pay"], _j.get("pay_en", _j["pay"])))}</div>'
             f'<div class="stat-note">{tr("以同城市同经验中位数为准", "use the local median")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -25223,25 +25225,25 @@ def render_career_lab() -> None:
             f"通过{str(_act).strip() or '（方法）'}，最终{str(_res).strip() or '（结果）'}。"
         )
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("STAR 完整度", "STAR completeness")}</div>'
             f'<div class="stat-value">{_score}<small>/100</small></div>'
             f'<div class="stat-note">{tr(f"命中 {_hit} / 3 项", f"{_hit} of 3 items")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("结果含数字", "Numeric result")}</div>'
-            f'<div class="stat-value" style="font-size:20px">'
+            '<div class="stat-value" style="font-size:20px">'
             + (tr("是", "yes") if _has_num else tr("否", "no"))
             + f'</div><div class="stat-note">{tr("量化才有说服力", "quantify it")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("句子长度", "Length")}</div>'
             f'<div class="stat-value">{len(_bullet)}</div>'
             f'<div class="stat-note">{tr("建议 40–80 字一行", "aim for 40-80 characters")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
             f'<div class="lab-block-title">{tr("可复制的简历句", "Resume bullet ready to copy")}</div>'
-            f'<div class="info-card"><div class="info-card-main" style="font-size:15px;line-height:1.8">'
+            '<div class="info-card"><div class="info-card-main" style="font-size:15px;line-height:1.8">'
             f'{html.escape(_bullet)}</div>'
-            f'<div class="info-card-note">'
+            '<div class="info-card-note">'
             + tr(
                 "改三处：把「负责」换成具体动作（搭建/优化/排查），把方法写具体，把结果换成数字。",
                 "Fix three things: replace “responsible for” with a verb, make the method concrete, put a number "
@@ -25408,13 +25410,13 @@ def render_career_lab() -> None:
         )
         for _i, _r in enumerate(_top3_w, 1):
             _bars_w = "".join(
-                f'<div style="margin:7px 0 2px">'
-                f'<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#6b7280">'
+                '<div style="margin:7px 0 2px">'
+                '<div style="display:flex;justify-content:space-between;font-size:11.5px;color:#6b7280">'
                 f'<span>{html.escape(tr(_d["zh"], _d["en"]))} · {tr("权重", "w")} {_d["w"]}</span>'
                 f'<span style="font-variant-numeric:tabular-nums">{_d["score"]}</span></div>'
-                f'<div style="height:7px;border-radius:6px;background:#eef2f8;overflow:hidden">'
+                '<div style="height:7px;border-radius:6px;background:#eef2f8;overflow:hidden">'
                 f'<div style="height:100%;border-radius:6px;width:{_d["score"]}%;'
-                f'background:linear-gradient(90deg,rgba(0,85,255,.85),rgba(0,85,255,.45))"></div></div></div>'
+                'background:linear-gradient(90deg,rgba(0,85,255,.85),rgba(0,85,255,.45))"></div></div></div>'
                 for _d in _r["dims"]
             )
             st.markdown(
@@ -25693,7 +25695,7 @@ def render_career_lab() -> None:
             + tr("　·　以当地公告为准", " · follow the local announcement")
         )
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("距笔试月", "To written test")}</div>'
             f'<div class="stat-value">{_gw_weeks}<small>{tr(" 周", " wk")}</small></div>'
             f'<div class="stat-note">{tr(f"从 {_gw_start} 月启动算起", f"counting from month {_gw_start}")}</div></div>'
@@ -25703,7 +25705,7 @@ def render_career_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("笔试时间（估算）", "Written test (est.)")}</div>'
             f'<div class="stat-value" style="font-size:22px">{_gw_exam_year}-{_gw_exam_mon:02d}</div>'
             f'<div class="stat-note">{tr("具体日期以公告为准", "exact date follows the announcement")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         _gw_nodes = ""
@@ -25714,20 +25716,20 @@ def render_career_lab() -> None:
             _yy = _gw_base_year + (_am - 1) // 12
             _mm = (_am - 1) % 12 + 1
             _gw_nodes += (
-                f'<div style="display:flex;gap:12px;margin:0 0 10px 0">'
-                f'<div style="flex:0 0 76px;text-align:center;font-size:12px;font-weight:600;color:#0055ff;'
+                '<div style="display:flex;gap:12px;margin:0 0 10px 0">'
+                '<div style="flex:0 0 76px;text-align:center;font-size:12px;font-weight:600;color:#0055ff;'
                 f'font-variant-numeric:tabular-nums">{_yy}-{_mm:02d}</div>'
-                f'<div style="flex:1;border-left:2px solid #dce6f7;padding:0 0 2px 12px">'
+                '<div style="flex:1;border-left:2px solid #dce6f7;padding:0 0 2px 12px">'
                 f'<div style="font-size:13px;font-weight:600;color:#2b3038">{html.escape(tr(_st[0], _st[1]))}</div>'
                 f'<div style="font-size:12px;color:#6b7280;line-height:1.7">{html.escape(tr(_tk[0], _tk[1]))}</div>'
-                f"</div></div>"
+                "</div></div>"
             )
         st.markdown(
             f'<div class="lab-block-title">{tr("时间线（从启动月排到笔试与后续环节）", "Timeline (from your start month)")}</div>'
             + (
                 f'<div class="advice-card">{_gw_nodes}</div>'
                 if _gw_nodes
-                else f'<div class="advice-card"><div class="advice-meta">'
+                else '<div class="advice-card"><div class="advice-meta">'
                 + tr("启动月已过全部节点，请把启动月份调小或改选其他考试类型。",
                      "The start month is past every node; pick an earlier month or another exam type.")
                 + "</div></div>"
@@ -25772,7 +25774,7 @@ def render_career_lab() -> None:
 
     else:
         _log_topic = "简历与面试"
-        _qi = st.selectbox(
+        st.selectbox(
             tr("选择面试题", "Pick a question"),
             list(range(len(CAREER_QUESTIONS))),
             key="career_q",
@@ -25780,7 +25782,7 @@ def render_career_lab() -> None:
         )
         st.markdown(
             f'<div class="info-card"><div class="info-card-label">{tr("面试官在听什么", "What the interviewer listens for")}</div>'
-            f'<div class="info-card-note">'
+            '<div class="info-card-note">'
             + tr(
                 "① 有没有具体事实（项目、角色、动作）；② 有没有数字；③ 有没有反思与结果；"
                 "④ 是否 60 秒内说完。空话越多，可信度越低。",
@@ -25808,7 +25810,7 @@ def render_career_lab() -> None:
         if not _long_ok:
             _miss.append(tr("长度不合适（建议 60–400 字）", "wrong length (60-400)"))
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("回答自评", "Self-check")}</div>'
             f'<div class="stat-value">{_score2}<small>/100</small></div>'
             f'<div class="stat-note">{tr(f"命中 {_hit2} / 4 项", f"{_hit2} of 4 items")}</div></div>'
@@ -25818,7 +25820,7 @@ def render_career_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("待补项", "To fix")}</div>'
             f'<div class="stat-value">{len(_miss)}</div>'
             f'<div class="stat-note">{tr("逐条补完再录一遍", "fix then record again")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         if _miss:
@@ -25971,7 +25973,7 @@ def render_prob_lab() -> None:
                 _seen = _i
         _freq = _hits / int(_n)
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("理论概率", "Theory")}</div>'
             f'<div class="stat-value">{_theory:.4f}</div><div class="stat-note">{html.escape(_desc)}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("模拟频率", "Simulated")}</div>'
@@ -25980,7 +25982,7 @@ def render_prob_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("绝对误差", "Abs. error")}</div>'
             f'<div class="stat-value">{abs(_freq - _theory):.4f}</div>'
             f'<div class="stat-note">{tr("次数越多越接近", "shrinks with more trials")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -25992,7 +25994,7 @@ def render_prob_lab() -> None:
             tr(
                 f"把次数从 100 调到 10000，看误差怎么变小：频率围绕 {_theory:.4f} 上下摆动但幅度收窄，"
                 "这正是「大量重复试验下频率稳定于概率」的含义。",
-                f"Move the trials from 100 to 10000 and watch the error shrink: the frequency oscillates around "
+                "Move the trials from 100 to 10000 and watch the error shrink: the frequency oscillates around "
                 f"{_theory:.4f} with a narrowing amplitude — that is what “frequency stabilises at probability” means.",
             ),
             "info",
@@ -26021,15 +26023,15 @@ def render_prob_lab() -> None:
                 for _i in range(0, min(int(_k), int(_bn)) + 1)
             )
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">P(X = {int(_k)})</div>'
                 f'<div class="stat-value">{_pk:.4f}</div><div class="stat-note">{tr("恰好 k 次", "exactly k")}</div></div>'
                 f'<div class="stat-card"><div class="stat-label">P(X ≤ {int(_k)})</div>'
                 f'<div class="stat-value">{_ple:.4f}</div><div class="stat-note">{tr("不超过 k 次", "at most k")}</div></div>'
-                f'<div class="stat-card"><div class="stat-label">E(X) / D(X)</div>'
+                '<div class="stat-card"><div class="stat-label">E(X) / D(X)</div>'
                 f'<div class="stat-value" style="font-size:20px">{_mean:.2f} / {_var:.2f}</div>'
-                f'<div class="stat-note">np / np(1-p)</div></div>'
-                f"</div>",
+                '<div class="stat-note">np / np(1-p)</div></div>'
+                "</div>",
                 unsafe_allow_html=True,
             )
             _log_summary = f"二项 B({int(_bn)},{_bp})：P(X={int(_k)})={_pk:.4f}，E={_mean:.2f}，D={_var:.2f}"
@@ -26042,15 +26044,15 @@ def render_prob_lab() -> None:
             _pk = _poisson_pmf(int(_k), _lam)
             _ple = sum(_poisson_pmf(_i, _lam) for _i in range(0, int(_k) + 1))
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">P(X = {int(_k)})</div>'
                 f'<div class="stat-value">{_pk:.4f}</div><div class="stat-note">{tr("恰好 k 次", "exactly k")}</div></div>'
                 f'<div class="stat-card"><div class="stat-label">P(X ≤ {int(_k)})</div>'
                 f'<div class="stat-value">{_ple:.4f}</div><div class="stat-note">{tr("不超过 k 次", "at most k")}</div></div>'
-                f'<div class="stat-card"><div class="stat-label">E(X) / D(X)</div>'
+                '<div class="stat-card"><div class="stat-label">E(X) / D(X)</div>'
                 f'<div class="stat-value" style="font-size:20px">{_lam:.2f} / {_lam:.2f}</div>'
                 f'<div class="stat-note">{tr("均值方差都等于 λ", "both equal λ")}</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             _log_summary = f"泊松 P(λ={_lam})：P(X={int(_k)})={_pk:.4f}，P(X≤k)={_ple:.4f}"
@@ -26067,14 +26069,14 @@ def render_prob_lab() -> None:
             _gt = 1 - _ple
             _mid = _norm_cdf(1) - _norm_cdf(-1)
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("标准化 z", "z-score")}</div>'
                 f'<div class="stat-value">{_z:.3f}</div><div class="stat-note">(x-μ)/σ</div></div>'
                 f'<div class="stat-card"><div class="stat-label">P(X ≤ {_x:.1f})</div>'
                 f'<div class="stat-value">{_ple:.4f}</div><div class="stat-note">Φ(z)</div></div>'
                 f'<div class="stat-card"><div class="stat-label">P(X > {_x:.1f})</div>'
                 f'<div class="stat-value">{_gt:.4f}</div><div class="stat-note">1-Φ(z)</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             notice(
@@ -26116,7 +26118,7 @@ def render_prob_lab() -> None:
         _da, _db = max(0.0, _da), max(0.0, _db)
         _sda, _sdb = math.sqrt(_da), math.sqrt(_db)
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("E(A) / σ(A)", "E(A) / σ(A)")}</div>'
             f'<div class="stat-value" style="font-size:19px">{_ea:.2f} / {_sda:.2f}</div>'
             f'<div class="stat-note">{tr("平均收益 / 波动", "mean / spread")}</div></div>'
@@ -26124,7 +26126,7 @@ def render_prob_lab() -> None:
             f'<div class="stat-value" style="font-size:19px">{_eb:.2f} / {_sdb:.2f}</div>'
             f'<div class="stat-note">{tr("平均收益 / 波动", "mean / spread")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("建议", "Advice")}</div>'
-            f'<div class="stat-value" style="font-size:16px">'
+            '<div class="stat-value" style="font-size:16px">'
             + (
                 tr("A 更优", "A dominates")
                 if _ea >= _eb and _sda <= _sdb
@@ -26135,7 +26137,7 @@ def render_prob_lab() -> None:
                 )
             )
             + f'</div><div class="stat-note">{tr("期望高且波动小才算占优", "higher mean with lower spread dominates")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         _p_sum = _pa + _pb
@@ -26182,18 +26184,18 @@ def render_prob_lab() -> None:
             _p = 1 - _phi
         _reject = _p < _alpha
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("统计量 z", "test statistic z")}</div>'
             f'<div class="stat-value">{_z:.3f}</div>'
-            f'<div class="stat-note">(x̄-μ₀)/(σ/√n)</div></div>'
+            '<div class="stat-note">(x̄-μ₀)/(σ/√n)</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("p 值", "p-value")}</div>'
             f'<div class="stat-value">{_p:.4f}</div>'
             f'<div class="stat-note">{tr(f"与 α={_alpha} 比较", f"compare with α={_alpha}")}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("结论", "Conclusion")}</div>'
-            f'<div class="stat-value" style="font-size:17px">'
+            '<div class="stat-value" style="font-size:17px">'
             + (tr("拒绝 H₀", "reject H₀") if _reject else tr("不拒绝 H₀", "do not reject H₀"))
             + f'</div><div class="stat-note">{tr("α=" + str(_alpha), "α=" + str(_alpha))}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         notice(
@@ -26256,7 +26258,7 @@ def render_prob_lab() -> None:
         _absdev = abs(_final - _theory)
         _reldev = _absdev / _theory if _theory > 1e-9 else 0.0
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("理论均值", "Theoretical mean")}</div>'
             f'<div class="stat-value">{_theory:.4f}</div><div class="stat-note">{html.escape(_desc)}</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("最终样本均值", "Sample mean")}</div>'
@@ -26268,7 +26270,7 @@ def render_prob_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("相对偏差", "Relative gap")}</div>'
             f'<div class="stat-value">{_reldev * 100:.2f}%</div>'
             f'<div class="stat-note">{tr("偏差 / 理论均值", "gap / theory")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         # 每 10 个点取一个采样点，画图前再抽稀到 ≤360 点
@@ -26353,7 +26355,7 @@ def render_prob_lab() -> None:
         notice(
             tr(
                 f"n = {_n} 时累计均值为 {_final:.4f}，与理论均值 {_theory:.4f} 相差 {_absdev:.4f}；"
-                f"曲线前期抖动大、后期基本贴住虚线，这就是大数定律。偏差的典型量级约为 σ/√n ≈ "
+                "曲线前期抖动大、后期基本贴住虚线，这就是大数定律。偏差的典型量级约为 σ/√n ≈ "
                 f"{_sd_t / math.sqrt(_n):.4f}，所以 n 翻 4 倍，偏差大约减半。",
                 f"With n = {_n} the running mean is {_final:.4f}, {_absdev:.4f} away from the theoretical "
                 f"{_theory:.4f}; the curve swings early and hugs the dashed line later — that is the law of "
@@ -26393,7 +26395,7 @@ def render_prob_lab() -> None:
         _hi_s = f"{_hi:.4f}" if _ok else "—"
         _hw_s = f"{_hw:.4f}" if _ok else "—"
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("下限", "Lower bound")}</div>'
             f'<div class="stat-value">{_lo_s}</div><div class="stat-note">x̄ − z·σ/√n</div></div>'
             f'<div class="stat-card"><div class="stat-label">{tr("上限", "Upper bound")}</div>'
@@ -26401,7 +26403,7 @@ def render_prob_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("区间半宽", "Half-width")}</div>'
             f'<div class="stat-value">{_hw_s}</div>'
             f'<div class="stat-note">{tr(f"{_ci_lv} 水平，z = {_z}", f"{_ci_lv} level, z = {_z}")}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -26441,7 +26443,7 @@ def render_prob_lab() -> None:
             notice(
                 tr(
                     f"n 从 {int(_ci_n)} 提到 {int(_ci_n) * 4}，半宽从 {_hw:.4f} 降到 {_hw / 2:.4f}；"
-                    f"表里也是同一规律：n 翻 4 倍，半宽减半（半宽 ∝ 1/√n）。"
+                    "表里也是同一规律：n 翻 4 倍，半宽减半（半宽 ∝ 1/√n）。"
                     f"例如 σ = {_ci_sd:.4f} 时，n = 25 半宽 {_h25:.4f}，n = 100 半宽 {_h100:.4f}。",
                     f"Raising n from {int(_ci_n)} to {int(_ci_n) * 4} shrinks the half-width from {_hw:.4f} to "
                     f"{_hw / 2:.4f}; the table follows the same rule — quadrupling n halves the half-width "
@@ -27106,7 +27108,7 @@ def _mech_parse_thread(code: str):
                 tr(
                     f"{_band}（{'内螺纹' if _inner else '外螺纹'}，大写 H 是孔/内螺纹，小写 g、h 是轴/外螺纹）",
                     f"{_band} ({'internal' if _inner else 'external'} thread; capital H is a hole/internal thread, "
-                    f"lowercase g and h are a shaft/external thread)",
+                    "lowercase g and h are a shaft/external thread)",
                 ),
             )
         )
@@ -27180,7 +27182,7 @@ def _mech_parse_bearing(code: str):
             tr(
                 f"先从右往左读内径 {_inner}，再看系列与类型，最后查外观尺寸是否匹配安装空间",
                 f"Read the bore {_inner} from the right-hand digits, then the series and type, and finally check "
-                f"that the boundary dimensions fit the mounting space",
+                "that the boundary dimensions fit the mounting space",
             ),
         )
     )
@@ -27395,20 +27397,20 @@ def render_mech_lab() -> None:
                 _kind = tr("过渡配合", "transition fit")
                 _tone = "info"
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("孔", "Hole")} φ{int(_D)} {_hole}</div>'
                 f'<div class="stat-value">{_ES / 1000:+.3f}</div>'
                 f'<div class="stat-note">ES={_ES:+d}μm · EI=0</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("轴", "Shaft")} φ{int(_D)} {_shaft}</div>'
                 f'<div class="stat-value">{_es / 1000:+.3f}</div>'
                 f'<div class="stat-note">es={_es:+d}μm · ei={_ei:+d}μm</div></div>'
-                f'<div class="stat-card"><div class="stat-label">Xmax</div>'
+                '<div class="stat-card"><div class="stat-label">Xmax</div>'
                 f'<div class="stat-value">{_xmax / 1000:+.3f}</div>'
                 f'<div class="stat-note">ES − ei = {_ES} − ({_ei})</div></div>'
-                f'<div class="stat-card"><div class="stat-label">Xmin</div>'
+                '<div class="stat-card"><div class="stat-label">Xmin</div>'
                 f'<div class="stat-value">{_xmin / 1000:+.3f}</div>'
                 f'<div class="stat-note">EI − es = 0 − ({_es})</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             notice(
@@ -27582,23 +27584,23 @@ def render_mech_lab() -> None:
             _ratio = (_t0 / _t0p) if _t0p > 0 else 0.0
             _tols_txt = "+".join(f"{r[5]:.3f}" for r in _rings)
             st.markdown(
-                f'<div class="stat-grid">'
+                '<div class="stat-grid">'
                 f'<div class="stat-card"><div class="stat-label">{tr("封闭环 A0", "Closed ring A0")}</div>'
                 f'<div class="stat-value">{_a0:.3f}<span style="font-size:12px"> mm</span></div>'
                 f'<div class="stat-note">{tr("Σ增", "Σ inc")} {_inc_size:g} − {tr("Σ减", "Σ dec")} {_dec_size:g}</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("极值法公差 T0", "Worst-case T0")}</div>'
                 f'<div class="stat-value">{_t0:.3f}<span style="font-size:12px"> mm</span></div>'
                 f'<div class="stat-note">ΣTi = {_tols_txt}</div></div>'
-                f'<div class="stat-card"><div class="stat-label">ES0 / EI0</div>'
+                '<div class="stat-card"><div class="stat-label">ES0 / EI0</div>'
                 f'<div class="stat-value">{_es0:+.3f}<span style="font-size:12px"> / {_ei0:+.3f}</span></div>'
                 f'<div class="stat-note">{tr("ES0=ΣES增−ΣEI减，EI0=ΣEI增−ΣES减", "ES0=ΣES(inc)−ΣEI(dec), EI0=ΣEI(inc)−ΣES(dec)")}</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("极限尺寸 max / min", "Limits max / min")}</div>'
                 f'<div class="stat-value">{_a0 + _es0:.3f}<span style="font-size:12px"> / {_a0 + _ei0:.3f}</span></div>'
-                f'<div class="stat-note">A0+ES0 / A0+EI0</div></div>'
+                '<div class="stat-note">A0+ES0 / A0+EI0</div></div>'
                 f'<div class="stat-card"><div class="stat-label">{tr("概率法公差 T0′", "Statistical T0′")}</div>'
                 f'<div class="stat-value">{_t0p:.3f}<span style="font-size:12px"> mm</span></div>'
                 f'<div class="stat-note">{tr("√ΣTi²；ES0′", "√ΣTi²; ES0′")} {_es0p:+.3f} / EI0′ {_ei0p:+.3f}</div></div>'
-                f"</div>",
+                "</div>",
                 unsafe_allow_html=True,
             )
             _contrib = [
@@ -27615,7 +27617,7 @@ def render_mech_lab() -> None:
             notice(
                 tr(
                     f"各环贡献里 {_worst[0]} 最大：公差 {_worst[5]:.3f} mm，占极值法公差的 {_worst_pct:.1f}%，"
-                    f"最该收紧的就是它；把这个环的加工精度提一级，A0 的波动下降最快。"
+                    "最该收紧的就是它；把这个环的加工精度提一级，A0 的波动下降最快。"
                     f"另外极值法 T0 = {_t0:.3f} mm 是概率法 T0′ = {_t0p:.3f} mm 的 {_ratio:.2f} 倍——"
                     f"按概率法（正态分布、置信水平 99.73%、k=1）设计，各环公差可以放大约 {(_ratio - 1) * 100 if _ratio else 0:.0f}%，加工更省。",
                     f"{_worst[0]} dominates: {_worst[5]:.3f} mm, {_worst_pct:.1f}% of the worst-case tolerance — "
@@ -27707,7 +27709,7 @@ def render_mech_lab() -> None:
             f"{_func_en[_func]} {_g_lo}–{_g_hi}, loosened {_band_add[_band]} for size",
         )
         st.markdown(
-            f'<div class="stat-grid">'
+            '<div class="stat-grid">'
             f'<div class="stat-card"><div class="stat-label">{tr("推荐表面粗糙度", "Recommended Ra")}</div>'
             f'<div class="stat-value">Ra {_ra:g}</div>'
             f'<div class="stat-note">{tr("μm；两段交集内取最粗值", "μm; coarsest value inside the overlap")}</div></div>'
@@ -27720,7 +27722,7 @@ def render_mech_lab() -> None:
             f'<div class="stat-card"><div class="stat-label">{tr("该工序可达 Ra", "Process capability")}</div>'
             f'<div class="stat-value">{_pmin:g}~{_pmax:g}</div>'
             f'<div class="stat-note">μm · {tr(_proc, _proc_en[_proc])}</div></div>'
-            f"</div>",
+            "</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -27869,7 +27871,7 @@ def render_student_sidebar() -> None:
         )
         _cur_msgs = st.session_state.sessions.get(st.session_state.current_session) or []
         st.markdown(
-            f'<div class="sb-empty">'
+            '<div class="sb-empty">'
             + tr(
                 f"共 {_sess_total} 个对话 · 当前对话 {len(_cur_msgs) // 2 or 0} 轮",
                 f"{_sess_total} chats · {len(_cur_msgs) // 2 or 0} turns in this one",
@@ -27954,7 +27956,7 @@ def render_teacher_sidebar() -> None:
             unsafe_allow_html=True,
         )
         st.markdown(
-            f'<div class="sb-empty">'
+            '<div class="sb-empty">'
             + tr(
                 f"当前学科《{st.session_state.get('teacher_course') or DEFAULT_COURSE}》· "
                 f"工号 {st.session_state.get('teacher_id', '')}",
@@ -28001,7 +28003,7 @@ def render_suggestions_board(roster: list, course: str) -> None:
         unsafe_allow_html=True,
     )
     st.markdown(
-        f'<div class="stat-grid">'
+        '<div class="stat-grid">'
         f'<div class="stat-card"><div class="stat-label">{tr("收到建议", "Received")}</div>'
         f'<div class="stat-value">{_total}</div>'
         f'<div class="stat-note">{tr("本课程累计", "for this course")}</div></div>'
@@ -28014,7 +28016,7 @@ def render_suggestions_board(roster: list, course: str) -> None:
         f'<div class="stat-card"><div class="stat-label">{tr("已回复", "Replied")}</div>'
         f'<div class="stat-value">{_done}</div>'
         f'<div class="stat-note">{tr("学生端已可见", "visible to students")}</div></div>'
-        f"</div>",
+        "</div>",
         unsafe_allow_html=True,
     )
     if not rows:
@@ -28074,7 +28076,7 @@ def render_suggestions_board(roster: list, course: str) -> None:
         _title = f"{_cat_txt} · {_who} · {_r.get('时间', '')} · {tr(str(_r.get('状态') or '待处理'), {'待处理': 'pending', '已回复': 'replied'}.get(str(_r.get('状态') or '待处理'), 'pending'))}"
         with st.expander(_title, expanded=str(_r.get("状态") or "待处理") == "待处理"):
             st.markdown(
-                f'<div class="advice-card">'
+                '<div class="advice-card">'
                 f'<div class="advice-meta">{html.escape(str(_r.get("时间", "")))}'
                 f' · {html.escape(course_label(str(_r.get("课程包") or course)))}'
                 f' · {html.escape(_who)}</div>'
@@ -28084,10 +28086,10 @@ def render_suggestions_board(roster: list, course: str) -> None:
                     if _r.get("匿名")
                     else ""
                 )
-                + f"</div>"
+                + "</div>"
                 f'<div class="advice-meta">{html.escape(str(_r.get("内容", "")))}</div>'
                 + (
-                    f'<div class="msg-card"><div class="msg-head"><b>'
+                    '<div class="msg-card"><div class="msg-head"><b>'
                     f'{html.escape(str(_r.get("回复人") or tr("我的回复", "My reply")))}</b>'
                     f' · {html.escape(str(_r.get("回复时间", "")))}</div>'
                     f'<div class="msg-body">{html.escape(str(_r.get("回复")))}</div></div>'
@@ -28374,15 +28376,15 @@ def render_insight_board(roster: list, course: str) -> None:
         f"累计实验 {n_lab} 次、提问 {n_ask} 次、任务提交 {n_task} 次，代答拦截 {n_block} 次（引导学生自行思考）。\n"
         f"二、掌握情况：按知识点估算，全班平均掌握度 {avg_mastery}/100。\n"
         f"三、薄弱环节：{_top_line}。\n"
-        f"四、下周动作：针对最薄弱的知识点安排一次 5 分钟回顾 + 一道变式题；"
+        "四、下周动作：针对最薄弱的知识点安排一次 5 分钟回顾 + 一道变式题；"
         "对没有记录的学生逐一确认是否遇到登录或资料问题。\n"
-        f"五、数据说明：以上指标由系统依据提问、实验、测验与任务提交记录本地计算，未使用任何外部数据。",
+        "五、数据说明：以上指标由系统依据提问、实验、测验与任务提交记录本地计算，未使用任何外部数据。",
         f"《{course_label(course)}》 weekly class report · {_date}\n"
         f"1) Overview: {len(roster)} enrolled, {n_students} with records; {n_lab} lab runs, {n_ask} questions, "
         f"{n_task} submissions, {n_block} answer blocks (nudging students to think).\n"
         f"2) Mastery: estimated class average {avg_mastery}/100.\n"
         f"3) Weak topics: {_top_line}.\n"
-        f"4) Next week: five-minute review plus one variation item on the weakest topic; check in with "
+        "4) Next week: five-minute review plus one variation item on the weakest topic; check in with "
         "students who have no records at all.\n"
         "5) Note: every metric is computed locally from questions, labs, quizzes and submissions.",
     )
@@ -28466,7 +28468,7 @@ if st.session_state.view == "student":
             with _rc:
                 with st.container(key="auth"):
                     st.markdown(
-                        f'<div class="dw-auth-crown"><div>'
+                        '<div class="dw-auth-crown"><div>'
                         f'<div class="dw-auth-crown-title">{tr("入塾启蒙", "Student Sign-in")}</div>'
                         f'<div class="dw-auth-crown-sub">{tr(f"当前课程包《{pack_display_name()}》", f"Active pack · {course_label(pack_display_name())}")}</div>'
                         f'</div><span class="dw-auth-crown-badge">{tr("学生端", "STU")}</span></div>',
@@ -28613,7 +28615,7 @@ if st.session_state.view == "student":
                 _pins = [c for c in st.session_state.pinned_courses if c in COURSE_OPTIONS]
                 _quick_courses = [sess_course] + [c for c in _pins if c != sess_course]
                 st.markdown(
-                    f'<div class="sb-label" style="margin-top:2px">'
+                    '<div class="sb-label" style="margin-top:2px">'
                     + tr("快捷切换（当前 + 置顶）", "Quick switch (current + pinned)")
                     + "</div>",
                     unsafe_allow_html=True,
@@ -28633,7 +28635,7 @@ if st.session_state.view == "student":
                         ):
                             _switch_course(_c)
                 st.markdown(
-                    f'<div class="sb-label" style="margin-top:10px">'
+                    '<div class="sb-label" style="margin-top:10px">'
                     + tr("全部课程包（★ 为已置顶）", "All course packs (★ = pinned)")
                     + "</div>",
                     unsafe_allow_html=True,
@@ -29393,7 +29395,7 @@ if st.session_state.view == "student":
                     elif algo == "拉普拉斯锐化":
                         st.caption(
                             tr(
-                                f"result = 高斯结果 − 1.0 × 拉普拉斯：减去二阶导就是锐化，"
+                                "result = 高斯结果 − 1.0 × 拉普拉斯：减去二阶导就是锐化，"
                                 f"边缘被增强，结果标准差 {float(result.std()):.1f}（原图 {float(gray.std()):.1f}）。",
                                 "result = blurred − 1.0 × Laplacian: subtracting the second derivative "
                                 f"sharpens the image and boosts edges; result std {float(result.std()):.1f} "
@@ -29710,7 +29712,7 @@ if st.session_state.view == "student":
                             st.rerun()
 
                     st.markdown(
-                        f'<div class="stat-grid">'
+                        '<div class="stat-grid">'
                         f'<div class="stat-card"><div class="stat-label">{tr("图像尺寸", "Image size")}</div>'
                         f'<div class="stat-value">{bgr.shape[1]}×{bgr.shape[0]}</div>'
                         f'<div class="stat-note">{tr("宽 × 高（像素）", "width × height (px)")}</div></div>'
@@ -29720,7 +29722,7 @@ if st.session_state.view == "student":
                         f'<div class="stat-card"><div class="stat-label">{tr("当前参数", "Current parameters")}</div>'
                         f'<div class="stat-value" style="font-size:15px">{param_disp}</div>'
                         f'<div class="stat-note">{algo_label(algo)}</div></div>'
-                        f"</div>",
+                        "</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -29729,7 +29731,7 @@ if st.session_state.view == "student":
                     # ---------- 图像统计分析：先看原图灰度，再对比处理后 ----------
                     st.markdown(
                         f'<div class="lab-block-title">{tr("图像统计分析", "Image statistics")}</div>'
-                        f'<div class="lab-cap">'
+                        '<div class="lab-cap">'
                         + tr(
                             "均值决定整体明暗，标准差决定对比度，过曝/欠曝决定细节还能不能救回来。"
                             "先读这 6 个数，再决定要不要调曝光或换算法。",
@@ -30144,7 +30146,7 @@ if st.session_state.view == "student":
 
             st.markdown(
                 f'<div class="list-title">{tr("待办任务", "To-do")}</div>'
-                f'<div class="list-sub">'
+                '<div class="list-sub">'
                 + tr(
                     f"共 {len(tasks)} 项 · 仅显示《{html.escape(course_task)}》学科的任务 · 提交后即时批改，可修改重交",
                     f"{len(tasks)} item(s) · only 《{html.escape(course_label(course_task))}》 tasks · "
@@ -30233,7 +30235,7 @@ if st.session_state.view == "student":
                         if _done:
                             st.markdown(
                                 '<div class="task-done">'
-                                f'<div class="task-done-head">'
+                                '<div class="task-done-head">'
                                 f'{tr("上次提交", "Last submission")} · '
                                 f'{html.escape(str(_done.get("提交时间") or ""))} · '
                                 f'{html.escape(str(_done.get("批改结果") or ""))}</div>'
@@ -30330,7 +30332,7 @@ else:
             with _tr:
                 with st.container(key="auth"):
                     st.markdown(
-                        f'<div class="dw-auth-crown"><div>'
+                        '<div class="dw-auth-crown"><div>'
                         f'<div class="dw-auth-crown-title">{tr("师道讲堂", "Teacher Sign-in")}</div>'
                         f'<div class="dw-auth-crown-sub">{tr("请输入工号与姓名，步入东吴智慧教学工作台", "Enter your staff ID and name to open the workbench")}</div>'
                         f'</div><span class="dw-auth-crown-badge">{tr("教师端", "EDU")}</span></div>',
@@ -30462,9 +30464,9 @@ else:
     t_head_l, t_head_r = st.columns([5, 1])
     with t_head_l:
         st.markdown(
-            f'<div class="list-title" style="margin-top:6px">'
+            '<div class="list-title" style="margin-top:6px">'
             f'{tr(f"欢迎您，{t_name}{t_suffix}", f"Welcome, {t_name}")}</div>'
-            f'<div class="list-sub">'
+            '<div class="list-sub">'
             f'{tr("备课、出题与学情诊断 · 工号 ", "Lesson prep, tasks and analytics · Staff ID ")}'
             f'{html.escape(st.session_state.get("teacher_id", ""))}'
             f'{tr(f" · 学科《{html.escape(t_course)}》（只看本学科本班学生）", f" · Course 《{html.escape(course_label(t_course))}》(own students only)")}</div>',
@@ -30489,7 +30491,7 @@ else:
             names = [n for n in roster_df.loc[roster_df["学号"] == sid, "姓名"].tolist() if n]
             roster_names[sid] = names[-1] if names else tr("未署名", "Unnamed")
     st.markdown(
-        f'<div class="list-sub" style="margin:6px 0 4px">'
+        '<div class="list-sub" style="margin:6px 0 4px">'
         + tr(
             f'我的学生（《{html.escape(t_course)}》）：<b>{len(roster)}</b> 人'
             + ("" if roster else "　|　暂无绑定学生"),
@@ -30633,7 +30635,7 @@ else:
                         else ""
                     )
                     st.markdown(
-                        f'<div class="list-sub" style="margin:6px 0 0">'
+                        '<div class="list-sub" style="margin:6px 0 0">'
                         f'{html.escape(roster_names.get(sid, "未署名"))}（{html.escape(sid)}）{_badge}</div>',
                         unsafe_allow_html=True,
                     )
@@ -30855,7 +30857,7 @@ else:
                     tr("　· 未提交：", " | pending: ") + tr("、", ", ").join(_pending) if _pending else ""
                 )
                 st.markdown(
-                    f'<div class="advice-meta">'
+                    '<div class="advice-meta">'
                     + tr(
                         f'· {html.escape(str(t.get("topic") or "未命名任务"))}'
                         f'（发布于 {html.escape(str(t.get("time") or ""))}）'
@@ -31033,7 +31035,7 @@ else:
                     '<div class="list-sub" style="margin:2px 0 10px">'
                     + tr(
                         f"当前查看：{html.escape(sel_name)} · 学号 {html.escape(sel_sid)}"
-                        f"　（仅统计该生的学习记录）",
+                        "　（仅统计该生的学习记录）",
                         f"Viewing: {html.escape(sel_name)} · ID {html.escape(sel_sid)}"
                         " (this student's records only)",
                     )
@@ -31041,7 +31043,7 @@ else:
                     unsafe_allow_html=True,
                 )
                 st.markdown(
-                    f'<div class="stat-grid">'
+                    '<div class="stat-grid">'
                     f'<div class="stat-card"><div class="stat-label">{tr("提问次数", "Questions")}</div>'
                     f'<div class="stat-value">{asks}</div>'
                     f'<div class="stat-note">{tr("次提问", "questions")}</div></div>'
@@ -31057,12 +31059,12 @@ else:
                     f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
                     f'<div class="stat-value">{len(cur)}</div>'
                     f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
-                    f'</div>',
+                    '</div>',
                     unsafe_allow_html=True,
                 )
             else:
                 st.markdown(
-                    f'<div class="stat-grid">'
+                    '<div class="stat-grid">'
                     f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
                     f'<div class="stat-value">{len(cur)}</div>'
                     f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
@@ -31078,7 +31080,7 @@ else:
                     f'<div class="stat-card"><div class="stat-label">{tr("测验正确率", "Quiz accuracy")}</div>'
                     f'<div class="stat-value">{accuracy}%</div>'
                     f'<div class="stat-note">{tr("次作答", "answers")}</div></div>'
-                    f'</div>',
+                    '</div>',
                     unsafe_allow_html=True,
                 )
 
@@ -31140,7 +31142,7 @@ else:
                             + tr(
                                 f"目前拦截只集中在「{html.escape(topic_label(str(dist.index[0])))}」一个知识点，共 "
                                 f"{int(dist.iloc[0])} 次；等拦截分散到多个知识点后，这里会换成分布条形图。",
-                                f"So far every block sits on a single knowledge point — "
+                                "So far every block sits on a single knowledge point — "
                                 f"{html.escape(topic_label(str(dist.index[0])))} ({int(dist.iloc[0])} times). "
                                 "The distribution chart appears once more knowledge points are involved.",
                             )
@@ -31175,7 +31177,7 @@ else:
                     f"{_lv_up} moved up ({_lv_up_rate:.0f}%)",
                 )
                 st.markdown(
-                    f'<div class="stat-grid">'
+                    '<div class="stat-grid">'
                     f'<div class="stat-card"><div class="stat-label">{tr("提问总数", "Questions")}</div>'
                     f'<div class="stat-value">{_lv_total}</div>'
                     f'<div class="stat-note">{tr("次（含被拦截）", "incl. blocked")}</div></div>'
@@ -31185,7 +31187,7 @@ else:
                     f'<div class="stat-card"><div class="stat-label">{tr("高阶提问占比", "Higher-order share")}</div>'
                     f'<div class="stat-value">{_lv_high_rate:.0f}%</div>'
                     f'<div class="stat-note">{tr("应用 + 分析", "apply + analyze")}</div></div>'
-                    f"</div>",
+                    "</div>",
                     unsafe_allow_html=True,
                 )
                 _lv_labels = [tr(zh, en) for zh, en in Q_LEVEL_LABELS]
@@ -31196,18 +31198,18 @@ else:
                 pred_hit = int((pred_rows["评测结果"] == "一致").sum())
                 pred_total = len(pred_rows)
                 st.markdown(
-                    f'<div class="stat-grid">'
-                    f'<div class="stat-card"><div class="stat-label">'
+                    '<div class="stat-grid">'
+                    '<div class="stat-card"><div class="stat-label">'
                     f'{tr("实验台预测记录", "Lab predictions")}</div>'
                     f'<div class="stat-value">{pred_total}</div>'
                     f'<div class="stat-note">{tr("运行前先写预期的次数", "predictions written before running")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">'
+                    '<div class="stat-card"><div class="stat-label">'
                     f'{tr("预测与实际一致", "Prediction matched result")}</div>'
                     f'<div class="stat-value">{pred_hit}</div>'
-                    f'<div class="stat-note">'
+                    '<div class="stat-note">'
                     f'{tr(f"一致率 {pred_hit / pred_total * 100:.0f}%", f"match rate {pred_hit / pred_total * 100:.0f}%")}'
-                    f'</div></div>'
-                    f"</div>",
+                    '</div></div>'
+                    "</div>",
                     unsafe_allow_html=True,
                 )
 
@@ -31220,7 +31222,7 @@ else:
                 )
             else:
                 st.markdown(
-                    f'<div class="list-sub" style="margin:14px 0 8px">'
+                    '<div class="list-sub" style="margin:14px 0 8px">'
                     + tr(
                         f"最近 {min(len(cur_show), 8)} 条学习记录",
                         f"Latest {min(len(cur_show), 8)} records",
@@ -31347,21 +31349,21 @@ else:
                 tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
                 acc_text = f"{accuracy}%"
                 st.markdown(
-                    f'<div class="advice-card">'
+                    '<div class="advice-card">'
                     f'<div class="advice-name">{html.escape(sel_name)}'
-                    f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
+                    '<span style="font-size:12px;color:#8b929d;font-weight:400">'
                     + tr(f" · 学号 {html.escape(sel_sid)}", f" · ID {html.escape(sel_sid)}")
-                    + f'</span></div>'
-                    f'<div class="advice-meta">'
+                    + '</span></div>'
+                    '<div class="advice-meta">'
                     + tr(
                         f"提问 {asks} 次 · 实验 {exps} 次 · 测验正确率 {acc_text} · 反馈补救 {fails} 次",
                         f"{asks} questions · {exps} experiments · accuracy {acc_text} · "
                         f"{fails} remediation rounds",
                     )
-                    + f'</div>'
+                    + '</div>'
                     f'<div style="margin-bottom:10px">{tags}</div>'
                     f'<ul class="advice-list">{tip_html}</ul>'
-                    f"</div>",
+                    "</div>",
                     unsafe_allow_html=True,
                 )
                 with st.expander(tr("给该生发送学习建议", "Send this student advice"), expanded=False):
@@ -31473,22 +31475,22 @@ else:
                         expanded=False,
                     ):
                         st.markdown(
-                            f'<div class="advice-card">'
+                            '<div class="advice-card">'
                             f'<div class="advice-name">{html.escape(name)}'
-                            f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
+                            '<span style="font-size:12px;color:#8b929d;font-weight:400">'
                             + tr(f" · 学号 {html.escape(sid_text)}", f" · ID {html.escape(sid_text)}")
-                            + f'</span></div>'
-                            f'<div class="advice-meta">'
+                            + '</span></div>'
+                            '<div class="advice-meta">'
                             + tr(
                                 f"提问 {g_asks} 次 · 实验 {g_exps} 次 · 测验正确率 {acc_text} · "
                                 f"理解验证 {len(g_ver)} 次",
                                 f"{g_asks} questions · {g_exps} experiments · accuracy {acc_text} · "
                                 f"{len(g_ver)} verifications",
                             )
-                            + f'</div>'
+                            + '</div>'
                             f'<div style="margin-bottom:10px">{g_tags}</div>'
                             f'<ul class="advice-list">{tip_html}</ul>'
-                            f"</div>",
+                            "</div>",
                             unsafe_allow_html=True,
                         )
                         render_send_advice(sid_text, name, t_course, template="\n".join(_g_tips))
