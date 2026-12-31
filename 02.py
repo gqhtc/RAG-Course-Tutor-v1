@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import textwrap
 import threading
 import time
 
@@ -4461,6 +4462,1144 @@ html, body, .stApp {
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+/* =====================================================================
+   苏州大学 · 东吴雅集 —— 界面精修 v3
+   不改动任何功能逻辑，只统一纸本 / 漆金 / 苏大红视觉与版面细节。
+   ===================================================================== */
+:root,
+.stApp {
+    --dw-uni-red: #9a2e2c;
+    --dw-uni-red-deep: #7b1f20;
+    --dw-uni-gold: #cfa963;
+    --dw-uni-gold-light: #ecd5a0;
+    --dw-uni-ivory: #fffaf0;
+    --dw-uni-paper: #f8f0df;
+    --dw-uni-paper-deep: #f1e4c9;
+    --dw-uni-text: #2e3a37;
+    --dw-uni-muted: #675e50;
+}
+
+/* ---------- 古绢底纹：更柔的山水、更稳的文字对比 ---------- */
+.stApp::before {
+    opacity: 0.25 !important;
+    filter: saturate(1.08) contrast(1.03) brightness(1.02) !important;
+}
+.stApp::after {
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E"),
+        radial-gradient(1100px 560px at 50% 24%, rgba(255, 251, 242, .76) 0%, rgba(248, 239, 221, .34) 57%, rgba(228, 216, 193, .06) 100%),
+        linear-gradient(180deg, rgba(239, 229, 209, .26) 0%, rgba(228, 216, 192, .16) 62%, rgba(26, 48, 54, .07) 100%) !important;
+    opacity: 1 !important;
+}
+
+/* ---------- 深漆泥金顶栏：苏大中英文校名落款 ---------- */
+.topnav {
+    background:
+        repeating-linear-gradient(135deg, rgba(229, 203, 141, .035) 0 1px, transparent 1px 14px),
+        repeating-linear-gradient(45deg, rgba(229, 203, 141, .028) 0 1px, transparent 1px 14px),
+        linear-gradient(90deg, #0a1a24 0%, #133344 46%, #0c202b 100%) !important;
+    border-bottom: 1px solid #c9a35b !important;
+    box-shadow:
+        inset 0 2.5px 0 #9a2e2c,
+        inset 0 -4px 0 -2px rgba(201, 163, 91, .30),
+        0 10px 28px -12px rgba(7, 16, 24, .65) !important;
+}
+.topnav-inner {
+    gap: 12px !important;
+    padding: 0 28px !important;
+}
+.stApp:has([data-testid="stSidebar"]) .topnav-inner {
+    max-width: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding-left: 302px !important;
+}
+.topnav-logo {
+    flex: 0 0 auto !important;
+    width: 33px !important;
+    height: 33px !important;
+    border-radius: 7px !important;
+}
+.topnav-school {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    line-height: 1.05 !important;
+    padding: 0 14px 0 2px !important;
+    border-right: 1px solid rgba(201, 163, 91, .42) !important;
+    white-space: nowrap !important;
+}
+.topnav-school .tn-school-cn {
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif !important;
+    font-size: 18px !important;
+    font-weight: 700 !important;
+    letter-spacing: .18em !important;
+    color: #f3dfad !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .38) !important;
+}
+.topnav-school .tn-school-en {
+    margin-top: 4px !important;
+    font-family: Georgia, "Times New Roman", serif !important;
+    font-size: 8px !important;
+    font-weight: 600 !important;
+    letter-spacing: .14em !important;
+    color: #cdb681 !important;
+}
+.topnav-name,
+[data-testid="stMarkdownContainer"] .topnav-name {
+    font-size: 16px !important;
+    letter-spacing: .11em !important;
+}
+.topnav-sub {
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+    min-width: 0 !important;
+}
+
+/* ---------- 深靛漆金侧栏：经纬暗纹与校名题签 ---------- */
+[data-testid="stSidebar"] {
+    background:
+        repeating-linear-gradient(135deg, rgba(229, 203, 141, .026) 0 1px, transparent 1px 17px),
+        repeating-linear-gradient(45deg, rgba(229, 203, 141, .018) 0 1px, transparent 1px 17px),
+        linear-gradient(180deg, #102735 0%, #0e202c 56%, #091721 100%) !important;
+    border-right: 1px solid #c9a35b !important;
+    box-shadow:
+        inset -3px 0 0 -2px rgba(154, 46, 44, .62),
+        8px 0 32px -14px rgba(7, 16, 24, .62) !important;
+}
+.sb-colophon {
+    margin-top: 18px !important;
+    padding: 12px 4px 4px 4px !important;
+    border-top: 1px solid rgba(201, 163, 91, .34) !important;
+    background: linear-gradient(180deg, rgba(201,163,91,0) 0%, rgba(201,163,91,.05) 100%);
+    color: #e5cb8d !important;
+    font-size: 11px !important;
+    letter-spacing: .07em !important;
+    white-space: nowrap !important;
+}
+.sb-colophon-seal {
+    background: linear-gradient(145deg, #b64036, #8c241f) !important;
+    border: 1px solid rgba(236, 213, 160, .7) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 244, 220, .15) !important;
+    border-radius: 2px !important;
+}
+
+/* ---------- 登录双栏：更有装裱质感的东吴立轴与入塾签帖 ---------- */
+.dw-scroll-panel {
+    border: 2px solid #cfa963 !important;
+    box-shadow:
+        inset 0 0 0 6px rgba(16, 36, 48, .24),
+        inset 0 0 0 7px rgba(236, 213, 160, .58),
+        0 22px 48px -16px rgba(12, 26, 36, .52),
+        0 4px 14px rgba(12, 26, 36, .22) !important;
+}
+.dw-scroll-panel::after {
+    border-color: rgba(236, 213, 160, .50) !important;
+}
+.dw-scroll-kicker {
+    background: rgba(10, 25, 34, .78) !important;
+    border-color: rgba(236, 213, 160, .62) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 244, 220, .12), 0 3px 10px -4px rgba(0, 0, 0, .5) !important;
+    color: #f5e3b7 !important;
+}
+.dw-scroll-kicker i {
+    background: #d55449 !important;
+    box-shadow: 0 0 8px rgba(213, 84, 73, .85) !important;
+}
+.dw-seal-lg {
+    background: linear-gradient(145deg, #b94137 0%, #8f2822 100%) !important;
+    box-shadow:
+        inset 0 0 0 1.5px rgba(251, 245, 232, .62),
+        inset 0 0 0 3px rgba(143, 40, 34, .55),
+        0 4px 14px rgba(123, 31, 32, .60) !important;
+}
+.dw-scroll-title {
+    letter-spacing: .13em !important;
+}
+.dw-pillar {
+    background: rgba(10, 25, 34, .66) !important;
+    border-color: rgba(236, 213, 160, .40) !important;
+    border-top: 2px solid #cfa963 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 245, 220, .08) !important;
+}
+.dw-pillar-k {
+    color: #f0d79b !important;
+}
+.dw-pillar-v {
+    color: #e2e8e2 !important;
+}
+.dw-scroll-stat {
+    color: #f3dfad !important;
+}
+.st-key-auth {
+    border: 1.5px solid #cfa963 !important;
+    box-shadow:
+        0 22px 46px -22px rgba(16, 36, 48, .42),
+        0 3px 10px rgba(16, 36, 48, .10),
+        inset 0 0 0 5px rgba(201, 163, 91, .08) !important;
+    background:
+        linear-gradient(#c9a35b, #c9a35b) left 10px bottom 10px / 14px 1.5px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) left 10px bottom 10px / 1.5px 14px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) right 10px bottom 10px / 14px 1.5px no-repeat,
+        linear-gradient(#c9a35b, #c9a35b) right 10px bottom 10px / 1.5px 14px no-repeat,
+        linear-gradient(180deg, #fefaf0 0%, #f6eddc 100%) !important;
+}
+.dw-auth-crown {
+    position: relative !important;
+    overflow: hidden !important;
+    background:
+        repeating-linear-gradient(135deg, rgba(236, 213, 160, .035) 0 1px, transparent 1px 13px),
+        linear-gradient(135deg, #0d202c 0%, #1b4555 60%, #23534b 100%) !important;
+    border-bottom: 2px solid #cfa963 !important;
+}
+.dw-auth-crown > * {
+    position: relative !important;
+    z-index: 1 !important;
+}
+.dw-auth-crown-badge {
+    background: linear-gradient(180deg, #b23a32, #8f2923) !important;
+    border-color: #e5cb8d !important;
+}
+.st-key-auth [data-testid="stForm"] {
+    background: transparent !important;
+    border: none !important;
+    padding: 4px 0 0 0 !important;
+}
+
+/* ---------- 学生欢迎横幅：克制的学院展签 ---------- */
+.dw-welcome-banner {
+    background-position: center 46% !important;
+    border: 1.5px solid #cfa963 !important;
+    box-shadow:
+        inset 0 0 0 5px rgba(16, 36, 48, .16),
+        inset 0 0 0 6px rgba(236, 213, 160, .22),
+        0 18px 46px -14px rgba(12, 26, 36, .48),
+        0 4px 14px rgba(12, 26, 36, .20) !important;
+}
+.dw-wb-inner::before {
+    content: "SOOCHOW UNIVERSITY · 1900";
+    display: block;
+    margin-bottom: 7px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: .24em;
+    color: rgba(236, 213, 160, .82);
+}
+
+/* ---------- 标题与正文：宋体标题、清晰墨色、舒适行距 ---------- */
+.stApp [data-testid="stMain"] h1,
+.stApp [data-testid="stMain"] h2,
+.stApp [data-testid="stMain"] h3,
+.stApp [data-testid="stMain"] h4 {
+    font-family: var(--dw-serif) !important;
+    color: #143444 !important;
+    letter-spacing: .045em !important;
+}
+.stApp [data-testid="stMain"] h1 { font-weight: 700 !important; }
+.stApp [data-testid="stMain"] h2,
+.stApp [data-testid="stMain"] h3 { font-weight: 700 !important; }
+.stApp [data-testid="stMain"] [data-testid="stMarkdownContainer"] > p {
+    color: #3d3a34 !important;
+    line-height: 1.8 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stMarkdownContainer"] > ul > li,
+.stApp [data-testid="stMain"] [data-testid="stMarkdownContainer"] > ol > li {
+    color: #3d3a34 !important;
+    line-height: 1.78 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMain"] [data-testid="stCaptionContainer"] p {
+    color: #625a4c !important;
+    line-height: 1.65 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stMain"] [data-testid="stWidgetLabel"] label,
+.stApp [data-testid="stMain"] [data-testid="stForm"] label p {
+    color: #263d43 !important;
+    font-weight: 600 !important;
+    letter-spacing: .02em !important;
+}
+.stApp [data-testid="stMain"] a {
+    color: #1a5568 !important;
+    text-decoration-color: rgba(201, 163, 91, .65) !important;
+    text-underline-offset: 2px !important;
+}
+.stApp [data-testid="stMain"] :not(pre) > code {
+    background: rgba(243, 232, 208, .92) !important;
+    color: #634a21 !important;
+    border: 1px solid rgba(189, 162, 114, .42) !important;
+    border-radius: 5px !important;
+    padding: .08em .36em !important;
+    font-size: .92em !important;
+}
+.stApp [data-testid="stMain"] pre {
+    background: rgba(253, 248, 238, .92) !important;
+    border: 1px solid rgba(189, 162, 114, .55) !important;
+    border-radius: 10px !important;
+    box-shadow: inset 0 1px 3px rgba(16, 36, 48, .05) !important;
+}
+.stApp [data-testid="stMain"] pre code {
+    background: transparent !important;
+    color: #2e3b3a !important;
+    border: none !important;
+    padding: 0 !important;
+}
+.stApp [data-testid="stMain"] hr {
+    border-color: rgba(160, 127, 69, .38) !important;
+}
+.stApp [data-testid="stMain"] .list-title {
+    font-family: var(--dw-serif) !important;
+    color: #143444 !important;
+    letter-spacing: .04em !important;
+}
+.stApp [data-testid="stMain"] .list-sub {
+    color: #5b5244 !important;
+    line-height: 1.7 !important;
+}
+.stApp [data-testid="stMain"] .teacher-welcome {
+    font-size: 28px !important;
+    font-weight: 700 !important;
+    letter-spacing: .07em !important;
+    color: #102f3f !important;
+}
+.section {
+    border-bottom: 1px solid rgba(160, 127, 69, .62) !important;
+    padding-bottom: 9px !important;
+}
+.section-name {
+    color: #102f3f !important;
+    font-family: var(--dw-serif) !important;
+    font-weight: 700 !important;
+    letter-spacing: .08em !important;
+}
+.section-index {
+    color: #f0d79b !important;
+    background: linear-gradient(145deg, #9a2e2c 0%, #6f1f21 100%) !important;
+    border: 1px solid #d9b56c !important;
+    box-shadow: inset 0 1px 0 rgba(255, 238, 210, .18) !important;
+}
+
+/* ---------- 通用纸本卡片 ---------- */
+.stApp [data-testid="stMain"] .st-key-taskcard {
+    background: linear-gradient(180deg, rgba(254, 250, 241, .97) 0%, rgba(247, 238, 221, .98) 100%) !important;
+    border: 1px solid #ccb58a !important;
+    border-left: 4px solid #c9a35b !important;
+    border-radius: 14px !important;
+    box-shadow:
+        0 16px 38px -24px rgba(16, 36, 48, .36),
+        0 3px 10px -6px rgba(16, 36, 48, .15),
+        inset 0 1px 0 rgba(255, 252, 244, .8) !important;
+    padding: 26px 28px 28px 26px !important;
+}
+.stApp [data-testid="stMain"] .st-key-taskcard [data-testid="stExpander"] {
+    background: rgba(255, 251, 243, .52) !important;
+    border: 1px solid rgba(189, 162, 114, .48) !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    margin: 8px 0 12px 0 !important;
+}
+.empty {
+    padding: 46px 24px 50px 24px !important;
+}
+.empty-icon {
+    background: linear-gradient(145deg, #f6ead0 0%, #ead9b8 100%) !important;
+    border: 1px solid #c9a35b !important;
+    border-radius: 50% !important;
+    color: #174252 !important;
+    box-shadow: inset 0 0 0 4px rgba(255, 250, 240, .62), 0 6px 16px -8px rgba(16, 36, 48, .28) !important;
+}
+.empty-icon svg {
+    stroke: #174252 !important;
+}
+.empty-title {
+    font-family: var(--dw-serif) !important;
+    font-size: 16px !important;
+    color: #163747 !important;
+    letter-spacing: .06em !important;
+}
+.empty-desc,
+.empty-sub {
+    color: #5f5648 !important;
+    line-height: 1.8 !important;
+}
+
+/* KPI 卡片：泥金线改为暖金 / 印章红 */
+.gd-kpi::after {
+    background: linear-gradient(90deg, rgba(201, 163, 91, .78), rgba(201, 163, 91, 0)) !important;
+    opacity: 1 !important;
+}
+.gd-kpi.is-accent::after {
+    background: linear-gradient(90deg, rgba(176, 58, 50, .78), rgba(176, 58, 50, 0)) !important;
+}
+.gd-kpi:hover {
+    border-color: #c9a35b !important;
+    box-shadow: 0 4px 12px -6px rgba(16, 36, 48, .18), 0 18px 40px -28px rgba(16, 36, 48, .36) !important;
+}
+.gd-kpi-label,
+.stat-label,
+.info-card-label,
+.gd-kpi-val small,
+.advice-meta,
+.radar-legend-item {
+    color: #665a47 !important;
+}
+.gd-kpi-note,
+.stat-note,
+.info-card-note,
+.lab-cap {
+    color: #5f5647 !important;
+}
+.gd-kpi-val,
+.stat-value,
+.info-card-main {
+    color: #143444 !important;
+}
+
+/* ---------- 统一纸本折叠器、输入框、上传区 ---------- */
+.stApp [data-testid="stMain"] [data-testid="stExpander"] {
+    background: linear-gradient(180deg, rgba(254, 250, 241, .96) 0%, rgba(246, 237, 219, .95) 100%) !important;
+    border: 1px solid rgba(187, 158, 108, .72) !important;
+    border-radius: 11px !important;
+    box-shadow: 0 6px 18px -14px rgba(16, 36, 48, .34), inset 0 1px 0 rgba(255, 252, 245, .7) !important;
+    overflow: hidden !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] details {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] summary {
+    background: transparent !important;
+    padding: 10px 14px !important;
+    min-height: 44px !important;
+    color: #203a41 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] summary:hover {
+    background: rgba(201, 163, 91, .10) !important;
+    color: #102f3f !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] summary p {
+    color: #203a41 !important;
+    font-weight: 600 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] summary [data-testid="stIconMaterial"],
+.stApp [data-testid="stMain"] [data-testid="stExpander"] summary svg {
+    color: #8a6431 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+    background: transparent !important;
+    border-top: 1px dashed rgba(160, 127, 69, .35) !important;
+    padding-top: 10px !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stForm"] {
+    background: rgba(253, 249, 240, .66) !important;
+    border: 1px solid rgba(189, 162, 114, .55) !important;
+    border-radius: 12px !important;
+    padding: 14px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 252, 245, .55) !important;
+}
+.stApp [data-testid="stMain"] .st-key-taskcard [data-testid="stExpander"] details {
+    background: transparent !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextInputRootElement"],
+.stApp [data-testid="stMain"] [data-testid="stNumberInputContainer"] {
+    background: #fffaf0 !important;
+    border: 1px solid #c9bc9d !important;
+    border-radius: 10px !important;
+    box-shadow: inset 0 1px 2px rgba(16, 36, 48, .045) !important;
+    overflow: hidden !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextInputRootElement"]:focus-within,
+.stApp [data-testid="stMain"] [data-testid="stNumberInputContainer"]:focus-within {
+    border-color: #1b4657 !important;
+    box-shadow: 0 0 0 3px rgba(201, 163, 91, .28) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextInputRootElement"] input,
+.stApp [data-testid="stMain"] [data-testid="stNumberInputContainer"] input {
+    background: transparent !important;
+    border: none !important;
+    color: #1a2226 !important;
+    -webkit-text-fill-color: #1a2226 !important;
+    box-shadow: none !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextInputRootElement"] input::placeholder,
+.stApp [data-testid="stMain"] textarea::placeholder {
+    color: #877e6d !important;
+    opacity: 1 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextArea"] textarea {
+    background: #fffaf0 !important;
+    border: 1px solid #c9bc9d !important;
+    border-radius: 10px !important;
+    color: #1a2226 !important;
+    -webkit-text-fill-color: #1a2226 !important;
+    box-shadow: inset 0 1px 2px rgba(16, 36, 48, .045) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextArea"] textarea:focus {
+    border-color: #1b4657 !important;
+    box-shadow: 0 0 0 3px rgba(201, 163, 91, .28) !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] > div {
+    background: #fffaf0 !important;
+    border: 1px solid #c9bc9d !important;
+    border-radius: 10px !important;
+    color: #1a2226 !important;
+    box-shadow: inset 0 1px 2px rgba(16, 36, 48, .045) !important;
+    min-height: 42px !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] > div:hover {
+    border-color: #b89759 !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] > div:focus-within {
+    border-color: #1b4657 !important;
+    box-shadow: 0 0 0 3px rgba(201, 163, 91, .28) !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] > div > div,
+.stApp [data-testid="stMain"] [data-baseweb="select"] [data-baseweb="input"] {
+    background: transparent !important;
+    color: #1a2226 !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] [data-baseweb="input"] * {
+    color: #1a2226 !important;
+}
+.stApp [data-testid="stMain"] [data-baseweb="select"] [data-testid="stMarkdownContainer"] p {
+    color: #1a2226 !important;
+    font-weight: 500 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+    background: #e6f0ec !important;
+    border: 1px solid rgba(43, 98, 86, .34) !important;
+    border-radius: 6px !important;
+    color: #19453f !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] span {
+    color: #19453f !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] svg {
+    fill: #19453f !important;
+}
+[data-baseweb="popover"] [role="listbox"],
+[data-baseweb="popover"] [role="listbox"] > div,
+[data-baseweb="popover"] [data-baseweb="menu"] {
+    background: #fffaf0 !important;
+    color: #1a2226 !important;
+}
+[data-baseweb="popover"] [role="option"] {
+    color: #243734 !important;
+}
+[data-baseweb="popover"] [role="option"]:hover,
+[data-baseweb="popover"] [role="option"][aria-selected="true"],
+[data-baseweb="popover"] [role="option"][data-highlighted="true"] {
+    background: #f3e4c7 !important;
+    color: #102430 !important;
+}
+
+/* 上传图像 / 文件的拖拽区域 */
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"],
+.stApp [data-testid="stMain"] [data-testid="stFileUploader"] section {
+    background: linear-gradient(180deg, rgba(255, 251, 243, .88) 0%, rgba(246, 236, 215, .86) 100%) !important;
+    border: 1.5px dashed #c1a56f !important;
+    border-radius: 12px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 252, 244, .8) !important;
+    color: #4c4232 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"]:hover {
+    background: #fffaf0 !important;
+    border-color: #9f7a3f !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"] button {
+    background: linear-gradient(180deg, #fff9ed, #f0e0c1) !important;
+    border: 1px solid #c3a66c !important;
+    color: #143846 !important;
+    border-radius: 9px !important;
+    box-shadow: 0 3px 10px -6px rgba(16, 36, 48, .32) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"] button:hover {
+    background: #fffaf0 !important;
+    border-color: #a47f40 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"] svg {
+    fill: #1b4657 !important;
+    color: #1b4657 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderFile"] {
+    background: rgba(253, 249, 240, .74) !important;
+    border: 1px solid rgba(189, 162, 114, .42) !important;
+    border-radius: 8px !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderFile"] * {
+    color: #2e3a37 !important;
+}
+
+/* ---------- 次按钮：由白改绢，保留所有深色导航/书签例外 ---------- */
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *),
+.stApp [data-testid="stMain"] [data-testid="stDownloadButton"] button:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *) {
+    background: linear-gradient(180deg, #fffaf0 0%, #f3e7d0 100%) !important;
+    border: 1px solid #c3aa76 !important;
+    color: #153744 !important;
+    border-radius: 10px !important;
+    font-family: var(--dw-sans) !important;
+    font-weight: 600 !important;
+    letter-spacing: .02em !important;
+    box-shadow: 0 3px 10px -6px rgba(16, 36, 48, .30), inset 0 1px 0 rgba(255, 255, 255, .78) !important;
+    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background .16s ease !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *) p,
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *) span,
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *) [data-testid="stMarkdownContainer"] {
+    color: #153744 !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *):hover {
+    background: linear-gradient(180deg, #fffdf6 0%, #f6ebd5 100%) !important;
+    border-color: #b28b48 !important;
+    color: #0f2e3a !important;
+    box-shadow: 0 6px 16px -8px rgba(16, 36, 48, .38), 0 0 0 2px rgba(201, 163, 91, .15) !important;
+    transform: translateY(-1px);
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *):hover p {
+    color: #0f2e3a !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-secondary"]:focus-visible,
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"]:focus-visible,
+.stApp [data-testid="stSidebar"] button:focus-visible {
+    outline: 2px solid #d4ad63 !important;
+    outline-offset: 2px !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *) {
+    background: linear-gradient(180deg, #1e4b5b 0%, #11303e 100%) !important;
+    border: 1px solid #cfa963 !important;
+    border-radius: 10px !important;
+    box-shadow:
+        0 7px 16px -9px rgba(16, 36, 48, .58),
+        inset 0 1px 0 rgba(236, 213, 160, .30) !important;
+}
+.stApp [data-testid="stMain"] button[data-testid^="stBaseButton-primary"]:not(.st-key-nav_switch *, .st-key-subnav *, .st-key-composer *, .st-key-algoseg *):hover {
+    background: linear-gradient(180deg, #275e70 0%, #153b4b 100%) !important;
+    border-color: #ecd5a0 !important;
+}
+
+/* ---------- 实验台小部件与旧版蓝白组件收口 ---------- */
+.lab-block-title {
+    font-family: var(--dw-serif) !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: #143444 !important;
+    letter-spacing: .06em !important;
+    padding-left: 10px !important;
+    border-left: 3px solid #c9a35b !important;
+    line-height: 1.25 !important;
+}
+.lab-step {
+    background: linear-gradient(180deg, rgba(255, 251, 243, .92), rgba(246, 237, 219, .9)) !important;
+    border: 1px solid rgba(187, 158, 108, .65) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 4px 12px -9px rgba(16, 36, 48, .28) !important;
+}
+.lab-step-no {
+    color: #9a2e2c !important;
+    letter-spacing: .10em !important;
+}
+.lab-step-name {
+    color: #153747 !important;
+    font-weight: 600 !important;
+}
+.lab-step-desc,
+.lab-step-eff {
+    color: #5b5244 !important;
+    line-height: 1.7 !important;
+}
+.stage-item {
+    background: rgba(252, 247, 237, .88) !important;
+    border-color: rgba(189, 162, 114, .55) !important;
+    color: #5a5245 !important;
+}
+.stage-item.done {
+    background: rgba(229, 240, 235, .94) !important;
+    border-color: rgba(43, 98, 86, .38) !important;
+    color: #235549 !important;
+}
+.stage-item.active {
+    background: linear-gradient(180deg, #1e4b5b 0%, #11303e 100%) !important;
+    border-color: #c9a35b !important;
+    color: #fbf4e4 !important;
+    box-shadow: 0 4px 12px -6px rgba(16, 36, 48, .48) !important;
+}
+.stage-item.active * {
+    color: #fbf4e4 !important;
+}
+.advice-meta {
+    line-height: 1.8 !important;
+}
+.talk-outline {
+    background: linear-gradient(180deg, #fdf8ed 0%, #f6ecd8 100%) !important;
+    border: 1px solid #c8b086 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 8px 22px -18px rgba(16, 36, 48, .32) !important;
+}
+.talk-outline pre {
+    color: #2e3a37 !important;
+}
+
+/* 热力图 / 雷达数值表：回到青绿 + 泥金 + 朱砂的同一色系 */
+.gd-heat {
+    color: #3a403b !important;
+}
+.gd-heat th {
+    background: linear-gradient(180deg, #1b4353 0%, #12303e 100%) !important;
+    color: #f5e5bf !important;
+    border-color: rgba(201, 163, 91, .45) !important;
+}
+.gd-heat th.row-h,
+.gd-heat td.row-h {
+    background: rgba(246, 237, 219, .94) !important;
+    color: #3e382f !important;
+}
+.gd-heat td {
+    border-color: rgba(189, 162, 114, .28) !important;
+}
+.gd-heat .lv0 { background: #f3ebdc !important; color: #8e8371 !important; }
+.gd-heat .lv1 { background: #f5ddcc !important; color: #8b3c22 !important; }
+.gd-heat .lv2 { background: #f1e3b9 !important; color: #70551a !important; }
+.gd-heat .lv3 { background: #dce9e0 !important; color: #285548 !important; }
+.gd-heat .lv4 { background: #c9dfdf !important; color: #143f50 !important; }
+.gd-heat-legend {
+    color: #665a47 !important;
+}
+.radar-table {
+    background: rgba(253, 249, 240, .88) !important;
+    border: 1px solid rgba(189, 162, 114, .58) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    color: #3a3e38 !important;
+    box-shadow: 0 8px 22px -18px rgba(16, 36, 48, .30) !important;
+}
+.radar-table th,
+.radar-table td {
+    border-bottom: 1px solid rgba(189, 162, 114, .30) !important;
+    color: #3d3b35 !important;
+}
+.radar-table thead th {
+    background: linear-gradient(180deg, #1b4353 0%, #12303e 100%) !important;
+    color: #f5e5bf !important;
+    border-bottom: 1px solid #c9a35b !important;
+}
+.radar-table tbody th {
+    color: #34413d !important;
+}
+.radar-table tbody tr:nth-child(even) {
+    background: rgba(201, 163, 91, .085) !important;
+}
+.radar-table tbody tr:hover {
+    background: rgba(201, 163, 91, .17) !important;
+}
+.radar-table td.is-top {
+    color: #9a2e2c !important;
+    font-weight: 700 !important;
+}
+
+/* Streamlit 原生数据表：外框也做成纸本卡 */
+.stApp [data-testid="stMain"] [data-testid="stDataFrame"] {
+    background: rgba(253, 249, 240, .92) !important;
+    border: 1px solid rgba(189, 162, 114, .68) !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    box-shadow: 0 10px 26px -20px rgba(16, 36, 48, .36) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stDataFrame"]:focus-within {
+    box-shadow: 0 0 0 2px rgba(201, 163, 91, .34), 0 10px 26px -20px rgba(16, 36, 48, .36) !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) {
+    background: rgba(253, 249, 240, .94) !important;
+    border: 1px solid rgba(189, 162, 114, .68) !important;
+    border-radius: 12px !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    overflow: hidden !important;
+    color: #333d38 !important;
+    box-shadow: 0 10px 28px -22px rgba(16, 36, 48, .36) !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) thead tr {
+    background: linear-gradient(180deg, #1b4353 0%, #12303e 100%) !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) th {
+    background: transparent !important;
+    color: #f5e5bf !important;
+    border-color: rgba(201, 163, 91, .35) !important;
+    font-weight: 600 !important;
+    letter-spacing: .03em !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) td {
+    background: transparent !important;
+    color: #333d38 !important;
+    border-color: rgba(189, 162, 114, .30) !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) tbody tr:nth-child(even) td {
+    background: rgba(201, 163, 91, .07) !important;
+}
+.stApp [data-testid="stMain"] table:not(.radar-table):not(.gd-heat) tbody tr:hover td {
+    background: rgba(201, 163, 91, .15) !important;
+}
+
+/* 原生提示条与弹窗的可读性 */
+.stApp [data-testid="stMain"] [data-testid="stAlert"] {
+    border-radius: 10px !important;
+    border: 1px solid rgba(189, 162, 114, .62) !important;
+    background: rgba(252, 244, 229, .94) !important;
+    color: #3f392f !important;
+    box-shadow: 0 5px 16px -12px rgba(16, 36, 48, .30) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stAlert"] p {
+    color: #3f392f !important;
+}
+[data-testid="stDialog"] [role="dialog"] {
+    background: linear-gradient(180deg, #fdf9f0 0%, #f4ebd9 100%) !important;
+    border: 1px solid #c9a35b !important;
+    border-radius: 16px !important;
+    box-shadow: 0 24px 60px -20px rgba(12, 26, 36, .55) !important;
+}
+
+/* ---------- 响应式：窄一些也不让顶栏和校名互相挤压 ---------- */
+@media (max-width: 1520px) {
+    .topnav-school {
+        padding-right: 10px !important;
+        padding-left: 0 !important;
+    }
+    .topnav-school .tn-school-cn {
+        font-size: 16px !important;
+        letter-spacing: .12em !important;
+    }
+    .topnav-school .tn-school-en {
+        display: none !important;
+    }
+    .stApp:has([data-testid="stSidebar"]) .topnav-inner {
+        gap: 9px !important;
+        padding-left: 292px !important;
+    }
+    .stApp:has([data-testid="stSidebar"]) .topnav-name {
+        font-size: 15px !important;
+        letter-spacing: .06em !important;
+    }
+    .stApp:has([data-testid="stSidebar"]) .topnav-sub {
+        font-size: 11.5px !important;
+        letter-spacing: .03em !important;
+    }
+}
+@media (max-width: 1279px) {
+    .stApp:has([data-testid="stSidebar"]) .topnav-sep,
+    .stApp:has([data-testid="stSidebar"]) .topnav-sub {
+        display: none !important;
+    }
+    .stApp:has([data-testid="stSidebar"]) .topnav-name {
+        font-size: 14px !important;
+    }
+}
+@media (max-width: 1040px) {
+    .stApp:has([data-testid="stSidebar"]) .topnav-school {
+        display: none !important;
+    }
+}
+@media (max-width: 768px) {
+    .topnav-school {
+        display: none !important;
+    }
+    .dw-wb-inner::before {
+        letter-spacing: .16em;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .stApp [data-testid="stMain"] button,
+    .gd-kpi {
+        transition: none !important;
+    }
+}
+
+/* =====================================================================
+   苏州大学 · 东吴雅集 —— v3.1 收口精修
+   只处理：分区序号、侧栏功能、登录题签、表单纸面与残留冷色。
+   ===================================================================== */
+
+/* 分区序号：旧版使用了 background-clip:text + 透明字色，
+   这里把字色与裁切方式一起还原，确保 01–09 都清晰可读。 */
+.section-index {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+    width: 25px !important;
+    min-width: 25px !important;
+    height: 22px !important;
+    padding: 0 !important;
+    border-radius: 5px !important;
+    background: linear-gradient(145deg, #9a2e2c 0%, #6f1f21 100%) !important;
+    background-clip: border-box !important;
+    -webkit-background-clip: border-box !important;
+    border: 1px solid #d9b56c !important;
+    color: #fff6e2 !important;
+    -webkit-text-fill-color: #fff6e2 !important;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    letter-spacing: 0 !important;
+    text-indent: 0 !important;
+    text-align: center !important;
+    position: relative !important;
+    z-index: 2 !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 238, 210, .22),
+        0 2px 5px -3px rgba(16, 36, 48, .42) !important;
+    animation: none !important;
+    transform: none !important;
+}
+
+/* 登录立轴：拦截统计压成深漆题签，不再直接压在山水上。 */
+.dw-scroll-stat {
+    align-self: flex-start !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin-top: 2px !important;
+    padding: 7px 15px !important;
+    color: #f8e9c8 !important;
+    background:
+        linear-gradient(180deg, rgba(12, 29, 40, .90) 0%, rgba(8, 22, 31, .86) 100%) !important;
+    border: 1px solid rgba(236, 213, 160, .56) !important;
+    border-left: 3px solid #c9a35b !important;
+    border-radius: 8px !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 244, 220, .10),
+        0 6px 16px -10px rgba(0, 0, 0, .62) !important;
+    line-height: 1.7 !important;
+    letter-spacing: .04em !important;
+    white-space: normal !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .36) !important;
+}
+.dw-scroll-stat b {
+    color: #ffd98c !important;
+    font-weight: 700 !important;
+    margin: 0 2px !important;
+}
+
+/* 教师侧栏功能一览：从白底旧组件统一成深靛纸签。 */
+[data-testid="stSidebar"] .sb-func {
+    background:
+        linear-gradient(180deg, rgba(22, 48, 61, .94) 0%, rgba(11, 29, 41, .94) 100%) !important;
+    border: 1px solid rgba(201, 163, 91, .50) !important;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 244, 220, .09),
+        0 10px 22px -18px rgba(0, 0, 0, .74) !important;
+}
+[data-testid="stSidebar"] .sb-func-row {
+    font-size: 11.8px !important;
+    line-height: 1.7 !important;
+    color: #e8ede5 !important;
+    margin: 0 !important;
+    padding: 4px 0 !important;
+    border-bottom: 1px dashed rgba(201, 163, 91, .24) !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, .26) !important;
+}
+[data-testid="stSidebar"] .sb-func-row:last-child {
+    border-bottom: none !important;
+    padding-bottom: 1px !important;
+}
+[data-testid="stSidebar"] .sb-func-row:first-child {
+    padding-top: 1px !important;
+}
+[data-testid="stSidebar"] .sb-func-row b {
+    color: #f4d99d !important;
+    font-weight: 700 !important;
+    letter-spacing: .04em !important;
+}
+
+/* 通用说明文字：再收一档墨色，保证投影/小屏也清楚。 */
+.stApp [data-testid="stMain"] .advice-meta,
+.stApp [data-testid="stMain"] .section-desc,
+.stApp [data-testid="stMain"] .list-sub,
+.stApp [data-testid="stMain"] .sb-empty {
+    color: #534a3c !important;
+}
+.stApp [data-testid="stMain"] .section-desc,
+.stApp [data-testid="stMain"] .advice-meta {
+    line-height: 1.75 !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMain"] [data-testid="stCaptionContainer"] p {
+    color: #4d4538 !important;
+    font-weight: 500 !important;
+}
+
+/* KPI 卡片：去掉旧蓝色渐变伪元素，只保留一条泥金细线。 */
+.stApp [data-testid="stMain"] .stat-card::after {
+    display: none !important;
+    background: none !important;
+}
+.stat-label {
+    color: #5a4f3e !important;
+    font-weight: 600 !important;
+    letter-spacing: .08em !important;
+}
+
+/* 表单：纸面只留一层边线，不再出现 textarea 的深色外框。 */
+.stApp [data-testid="stMain"] [data-testid="stTextAreaRootElement"] {
+    background: #fffaf0 !important;
+    border: 1px solid #c9bc9d !important;
+    border-radius: 10px !important;
+    box-shadow: inset 0 1px 2px rgba(16, 36, 48, .045) !important;
+    overflow: hidden !important;
+    transition: border-color .16s ease, box-shadow .16s ease !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextAreaRootElement"]:focus-within {
+    border-color: #1b4657 !important;
+    box-shadow:
+        0 0 0 3px rgba(201, 163, 91, .30),
+        inset 0 1px 2px rgba(16, 36, 48, .04) !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextAreaRootElement"] textarea,
+.stApp [data-testid="stMain"] [data-testid="stTextArea"] textarea {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a2226 !important;
+    -webkit-text-fill-color: #1a2226 !important;
+    padding: 10px 12px !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stTextAreaRootElement"] textarea:focus,
+.stApp [data-testid="stMain"] [data-testid="stTextArea"] textarea:focus {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+.stApp [data-testid="stMain"] textarea::placeholder {
+    color: #6d6353 !important;
+    opacity: 1 !important;
+}
+
+/* 提示条：从冷蓝绿改为宣纸 / 松烟 / 泥金 / 朱砂的同一语气。 */
+.stApp [data-testid="stMain"] .note.note-info {
+    background: linear-gradient(180deg, #fbf6e9 0%, #eef4ee 100%) !important;
+    border: 1px solid #c9ba98 !important;
+    border-left: 4px solid #2b6256 !important;
+    border-radius: 9px !important;
+    color: #2a433c !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 252, 244, .82),
+        0 4px 12px -10px rgba(16, 36, 48, .30) !important;
+}
+.stApp [data-testid="stMain"] .note.note-ok {
+    background: linear-gradient(180deg, #faf6e8 0%, #eef4ea 100%) !important;
+    border: 1px solid #c9ba98 !important;
+    border-left: 4px solid #3a6b52 !important;
+    color: #27453a !important;
+    box-shadow: inset 0 1px 0 rgba(255, 252, 244, .8) !important;
+}
+.stApp [data-testid="stMain"] .note.note-warn {
+    background: linear-gradient(180deg, #fdf7e7 0%, #f6ecd8 100%) !important;
+    border: 1px solid #d4b472 !important;
+    border-left: 4px solid #9a6a28 !important;
+    color: #65441c !important;
+    box-shadow: inset 0 1px 0 rgba(255, 252, 244, .8) !important;
+}
+.stApp [data-testid="stMain"] .note.note-error {
+    background: linear-gradient(180deg, #fdf4ee 0%, #f8e8de 100%) !important;
+    border: 1px solid #d9a992 !important;
+    border-left: 4px solid #9b352d !important;
+    color: #7e2d27 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 250, 242, .8) !important;
+}
+
+/* 图像/文件上传：虚线边与纸底再明确一点。 */
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"],
+.stApp [data-testid="stMain"] [data-testid="stFileUploader"] section {
+    background: linear-gradient(180deg, #fcf5e6 0%, #f3e7cd 100%) !important;
+    border: 2px dashed #b28d50 !important;
+    border-radius: 12px !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(255, 253, 246, .64),
+        0 6px 16px -14px rgba(16, 36, 48, .38) !important;
+    transition: border-color .16s ease, background .16s ease !important;
+}
+.stApp [data-testid="stMain"] [data-testid="stFileUploaderDropzone"]:hover,
+.stApp [data-testid="stMain"] [data-testid="stFileUploader"] section:hover {
+    background: linear-gradient(180deg, #fffaf0 0%, #f6ebd4 100%) !important;
+    border-color: #916c34 !important;
+}
+.stApp [data-testid="stMain"] .lab-upload-hint,
+.stApp [data-testid="stMain"] .lab-upload-hint span {
+    color: #5a5141 !important;
+}
+.stApp [data-testid="stMain"] .lab-upload-hint span {
+    opacity: 1 !important;
+}
+
+/* ============================================================
+   v3.2 收口 — 题签层级 & 泥金 starter 卡片
+   ============================================================ */
+
+/* 登录立轴底部题签：置于 ::before 压暗层之上，避免米金字被墨色遮罩吞掉 */
+.stApp .dw-scroll-panel > .dw-scroll-stat {
+    position: relative !important;
+    z-index: 2 !important;
+}
+
+/* 对话页三枚 starter 书签：沿用 v3.1 的暖纸、墨青顶线、金边与宋体正文 */
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"] {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    height: auto !important;
+    min-height: 62px !important;
+    padding: 12px 16px !important;
+    background: linear-gradient(180deg, #fdf8ec 0%, #f3ead5 100%) !important;
+    border: 1px solid #cbb689 !important;
+    border-top: 3px solid #1b4657 !important;
+    border-radius: 10px !important;
+    color: #1c2c34 !important;
+    box-shadow: 0 6px 16px -10px rgba(16, 36, 48, .28) !important;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease !important;
+}
+.stApp [data-testid="stMain"] .st-key-composer [data-testid="stColumn"]:nth-child(2) button[data-testid^="stBaseButton-secondary"] {
+    border-top-color: #2b6256 !important;
+}
+.stApp [data-testid="stMain"] .st-key-composer [data-testid="stColumn"]:nth-child(3) button[data-testid^="stBaseButton-secondary"] {
+    border-top-color: #b03a32 !important;
+}
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"] p,
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"] [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"] span {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    font-family: var(--dw-serif) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.5 !important;
+    color: #1c2c34 !important;
+}
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"]:hover {
+    transform: translateY(-2px) !important;
+    background: linear-gradient(180deg, #fffaf0 0%, #f4e6c9 100%) !important;
+    border-color: #b28b48 !important;
+    box-shadow: 0 10px 24px -10px rgba(16, 36, 48, .38), 0 0 0 1px rgba(201, 163, 91, .35) !important;
+}
+.stApp [data-testid="stMain"] .st-key-composer button[data-testid^="stBaseButton-secondary"]:focus-visible {
+    outline: 2px solid #c9a35b !important;
+    outline-offset: 2px !important;
+}
+
+/* 侧栏落款：中英文校名/题记长度不同，允许自然换行或均衡折行，避免窄栏裁切末尾文字 */
+.stApp [data-testid="stSidebar"] .sb-colophon {
+    white-space: normal !important;
+    line-height: 1.7 !important;
+    text-wrap: balance;
+}
 </style>
 """), unsafe_allow_html=True)
 
@@ -4496,9 +5635,9 @@ if _DW_URI_PANORAMA or _DW_URI_SCROLL:
 def render_dongwu_scroll_panel(mode: str = "student", blocked: int = 0) -> None:
     """登录页左侧装裱立轴画卷展示区。"""
     if mode == "teacher":
-        kicker = tr("东吴书院 · 师道讲堂", "Dongwu Academy · Faculty Studio")
+        kicker = tr("苏州大学 · 东吴书院师道讲堂", "Soochow University · Dongwu Faculty Studio")
         couplet = tr("传道受业", "Teach with Grace")
-        seal_txt = tr("师道<br>印记", "EDU")
+        seal_txt = tr("蘇州<br>大學", "SU")
         title = tr("师机共育 · 智启新知", "Dongwu Teaching Studio")
         sub = tr(
             "融姑苏书院文脉与智能学情测量，备课、命题、雷达诊断与学业帮扶一屏贯通。",
@@ -4510,7 +5649,7 @@ def render_dongwu_scroll_panel(mode: str = "student", blocked: int = 0) -> None:
     else:
         kicker = tr("苏州大学 · 东吴书院数字学伴", "Soochow · Dongwu Digital Academy")
         couplet = tr("养天地正气", "Cultivate Righteousness")
-        seal_txt = tr("东吴<br>书院", "WU")
+        seal_txt = tr("蘇州<br>大學", "SU")
         title = tr("多智能体导学系统", "Multi-Agent Tutoring System")
         sub = tr(
             "师—机—生三元协同 · 取吴门青绿山水意境，践博学审问、慎思明辨之学风。",
@@ -4535,7 +5674,8 @@ def render_dongwu_scroll_panel(mode: str = "student", blocked: int = 0) -> None:
         if lang() == "zh" else ""
     )
     st.markdown(
-        f"""
+        textwrap.dedent(
+            f"""
         <div class="dw-scroll-panel">
             <div class="dw-scroll-top">
                 <div class="dw-scroll-kicker"><i></i><span>{html.escape(kicker)}</span></div>
@@ -4552,10 +5692,10 @@ def render_dongwu_scroll_panel(mode: str = "student", blocked: int = 0) -> None:
                     <div class="dw-pillar"><div class="dw-pillar-k">{html.escape(p2[0])}</div><div class="dw-pillar-v">{html.escape(p2[1])}</div></div>
                     <div class="dw-pillar"><div class="dw-pillar-k">{html.escape(p3[0])}</div><div class="dw-pillar-v">{html.escape(p3[1])}</div></div>
                 </div>
-                {stat_html}
-            </div>
+            </div>{stat_html}
         </div>
-        """,
+        """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -17994,6 +19134,10 @@ st.markdown(
                     <rect x="23.6" y="22.8" width="5.6" height="5.6" rx="1" fill="#b03a32" stroke="#e5cb8d" stroke-width="0.6"/>
                 </svg>
             </div>
+            <div class="topnav-school" aria-label="Soochow University · 1900">
+                <span class="tn-school-cn">蘇州大學</span>
+                <span class="tn-school-en">SOOCHOW UNIVERSITY · 1900</span>
+            </div>
             <div class="topnav-name">{html.escape(_pack_label)}</div>
             <div class="topnav-sep"></div>
             <div class="topnav-sub">{html.escape(_pack_sub)}</div>
@@ -27888,7 +29032,7 @@ def render_student_sidebar() -> None:
             '<div class="sb-colophon"><span class="sb-colophon-seal">'
             + tr("吴", "D")
             + "</span>"
-            + tr("东吴书院 · 养天地正气", "Dongwu Academy · Study with Clarity")
+            + tr("苏州大学 · 养天地正气", "Soochow University · Study with Clarity")
             + "</div>",
             unsafe_allow_html=True,
         )
@@ -27968,7 +29112,7 @@ def render_teacher_sidebar() -> None:
             '<div class="sb-colophon"><span class="sb-colophon-seal">'
             + tr("师", "T")
             + "</span>"
-            + tr("东吴书院 · 法古今完人", "Dongwu Academy · Teacher Studio")
+            + tr("苏州大学 · 法古今完人", "Soochow University · Teacher Studio")
             + "</div>",
             unsafe_allow_html=True,
         )
@@ -30451,7 +31595,7 @@ else:
     t_head_l, t_head_r = st.columns([5, 1])
     with t_head_l:
         st.markdown(
-            f'<div class="list-title" style="margin-top:6px">'
+            f'<div class="list-title teacher-welcome" style="margin-top:6px">'
             f'{tr(f"欢迎您，{t_name}{t_suffix}", f"Welcome, {t_name}")}</div>'
             f'<div class="list-sub">'
             f'{tr("备课、出题与学情诊断 · 工号 ", "Lesson prep, tasks and analytics · Staff ID ")}'
