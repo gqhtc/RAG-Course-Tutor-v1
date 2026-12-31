@@ -5600,6 +5600,395 @@ html, body, .stApp {
     line-height: 1.7 !important;
     text-wrap: balance;
 }
+/* =====================================================================
+   苏州大学 · 东吴雅集 —— 教师工作台「分区卷宗」视觉层（v3.2）
+   只作用于教师端 .st-key-teacher_zone_* 容器及其内部标题、分区题签；
+   不改学生端、登录页，也不改动任何表单、图表、按钮或数据逻辑。
+   配色全部取自苏大漆红 / 松墨青 / 泥金 / 纸本，保持东吴雅集一致性。
+   ===================================================================== */
+
+/* 1) 功能区外框：一张独立纸本卷宗，让每个功能区有清楚的边界与停顿 */
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] {
+    --tz-accent: #9a2e2c;
+    --tz-accent-deep: #701d1f;
+    --tz-tint: rgba(154, 46, 44, .075);
+    --tz-line: rgba(160, 127, 69, .52);
+    position: relative !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    gap: .82rem !important;
+    margin: 0 0 10px 0 !important;
+    padding: 0 30px 28px 30px !important;
+    overflow: visible !important;
+    border: 1px solid var(--tz-line) !important;
+    border-radius: 22px !important;
+    background:
+        radial-gradient(120% 70% at 100% 0%, var(--tz-tint) 0%, rgba(255, 255, 255, 0) 46%),
+        linear-gradient(180deg, rgba(255, 253, 248, .97) 0%, rgba(250, 244, 232, .955) 100%) !important;
+    box-shadow:
+        0 24px 48px -36px rgba(14, 35, 43, .62),
+        0 5px 14px -10px rgba(14, 35, 43, .22),
+        inset 0 1px 0 rgba(255, 255, 255, .86) !important;
+}
+
+/* 不同功能区用同一色谱里的不同题色，既分得清，也不跳出苏大视觉体系 */
+.stApp [data-testid="stMain"] .st-key-teacher_zone_tasks {
+    --tz-accent: #a55f2c;
+    --tz-accent-deep: #7b421e;
+    --tz-tint: rgba(165, 95, 44, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_diag {
+    --tz-accent: #1f4d55;
+    --tz-accent-deep: #143940;
+    --tz-tint: rgba(31, 77, 85, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_support {
+    --tz-accent: #87403a;
+    --tz-accent-deep: #632b27;
+    --tz-tint: rgba(135, 64, 58, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_pack {
+    --tz-accent: #3c665c;
+    --tz-accent-deep: #2a4a42;
+    --tz-tint: rgba(60, 102, 92, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_insight {
+    --tz-accent: #31566a;
+    --tz-accent-deep: #203d4d;
+    --tz-tint: rgba(49, 86, 106, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_mas {
+    --tz-accent: #2b525f;
+    --tz-accent-deep: #1b3a44;
+    --tz-tint: rgba(43, 82, 95, .08);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_suggestions {
+    --tz-accent: #996a2d;
+    --tz-accent-deep: #70491b;
+    --tz-tint: rgba(153, 106, 45, .09);
+}
+.stApp [data-testid="stMain"] .st-key-teacher_zone_ai {
+    --tz-accent: #46626a;
+    --tz-accent-deep: #30474e;
+    --tz-tint: rgba(70, 98, 106, .08);
+}
+
+/* 2) 卷宗题头：全出血色带 + 漆色印章序号 + 宋体大标题 + 功能题签 */
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+    gap: 12px 15px !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+    min-height: 76px !important;
+    margin: 0 -30px !important;
+    padding: 21px 28px 18px 28px !important;
+    overflow: hidden !important;
+    border: none !important;
+    border-bottom: 1px solid rgba(160, 127, 69, .34) !important;
+    border-radius: 21px 21px 0 0 !important;
+    background:
+        linear-gradient(92deg, var(--tz-tint) 0%, rgba(255, 252, 246, .48) 46%, rgba(255, 252, 246, 0) 86%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 4px !important;
+    background: linear-gradient(90deg, var(--tz-accent) 0%, var(--tz-accent) 20%, #cfa963 49%, var(--tz-accent-deep) 100%) !important;
+    opacity: .92 !important;
+    pointer-events: none !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-index {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+    width: 46px !important;
+    min-width: 46px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+    background: linear-gradient(145deg, var(--tz-accent) 0%, var(--tz-accent-deep) 100%) !important;
+    background-clip: border-box !important;
+    border: 1px solid rgba(230, 200, 138, .78) !important;
+    color: #fff4dc !important;
+    -webkit-text-fill-color: #fff4dc !important;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif !important;
+    font-size: 16.5px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    letter-spacing: .04em !important;
+    text-indent: 0 !important;
+    text-align: center !important;
+    box-shadow:
+        0 8px 16px -11px rgba(12, 33, 38, .88),
+        inset 0 1px 0 rgba(255, 244, 220, .24) !important;
+    transform: none !important;
+    animation: none !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-index.section-seal {
+    font-size: 20px !important;
+    letter-spacing: 0 !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-name {
+    display: inline-flex !important;
+    align-items: baseline !important;
+    flex-wrap: wrap !important;
+    gap: 2px 8px !important;
+    color: #17343d !important;
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif !important;
+    font-size: clamp(22px, 2vw, 27px) !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    letter-spacing: .045em !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-name .section-course {
+    display: inline-block !important;
+    color: var(--tz-accent-deep) !important;
+    font-family: var(--dw-sans, "Noto Sans SC", "Microsoft YaHei", sans-serif) !important;
+    font-size: .58em !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+    letter-spacing: .03em !important;
+    white-space: nowrap !important;
+    opacity: .92 !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-zone {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    max-width: 100% !important;
+    margin-left: auto !important;
+    padding: 6px 13px 6px 10px !important;
+    border: 1px solid rgba(160, 127, 69, .42) !important;
+    border-radius: 999px !important;
+    background: rgba(255, 252, 246, .66) !important;
+    color: var(--tz-accent-deep) !important;
+    font-family: var(--dw-sans, "Noto Sans SC", "Microsoft YaHei", sans-serif) !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+    letter-spacing: .08em !important;
+    white-space: nowrap !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .78) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-zone::before {
+    content: "" !important;
+    flex: 0 0 auto !important;
+    width: 6px !important;
+    height: 6px !important;
+    border-radius: 50% !important;
+    background: #cfa963 !important;
+    box-shadow: 0 0 0 3px rgba(207, 169, 99, .2) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-desc {
+    margin: 12px 0 4px 0 !important;
+    padding: 1px 2px 1px 14px !important;
+    border-left: 3px solid var(--tz-accent) !important;
+    color: #4f4638 !important;
+    font-size: 13.5px !important;
+    line-height: 1.72 !important;
+    letter-spacing: .012em !important;
+    text-wrap: pretty !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-desc b {
+    color: var(--tz-accent-deep) !important;
+    font-weight: 700 !important;
+}
+
+/* 我的学生：标题里嵌课程名、说明中嵌人数，不依赖 Markdown 字符串拼接 */
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .roster-note {
+    color: #5b5244 !important;
+    line-height: 1.7 !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .roster-note b {
+    color: var(--tz-accent-deep) !important;
+    font-weight: 700 !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .roster-search-hint {
+    margin-top: -2px !important;
+}
+
+/* 3) 卡片内部的小纸页与输入控件：在本区纸面上保持层级，但不再像另一张大卡 */
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] [data-testid="stForm"] {
+    border-color: rgba(160, 127, 69, .46) !important;
+    background: rgba(255, 251, 244, .56) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .62) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .stat-card,
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .gd-kpi {
+    background: linear-gradient(180deg, rgba(255, 253, 248, .88) 0%, rgba(248, 239, 225, .84) 100%) !important;
+}
+
+/* 学情诊断的五步卡点 / 课程包卡片：从冷白统一回暖纸与松墨色 */
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .stage-mini-item {
+    background: linear-gradient(180deg, #fffdf8 0%, #f6eddd 100%) !important;
+    border: 1px solid rgba(160, 127, 69, .42) !important;
+    border-radius: 12px !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .72),
+        0 5px 12px -11px rgba(20, 40, 42, .42) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .stage-mini-name {
+    color: #6e6250 !important;
+    letter-spacing: .06em !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .stage-mini-value {
+    color: #1c343b !important;
+    font-weight: 700 !important;
+}
+
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card {
+    background: linear-gradient(180deg, rgba(255, 253, 248, .97) 0%, rgba(247, 239, 225, .93) 100%) !important;
+    border: 1px solid rgba(160, 127, 69, .44) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .72),
+        0 12px 24px -22px rgba(14, 35, 43, .42) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card.is-active {
+    border-color: var(--tz-accent) !important;
+    background: linear-gradient(180deg, rgba(255, 251, 242, .99) 0%, rgba(242, 232, 214, .96) 100%) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card::before {
+    background: linear-gradient(90deg, var(--tz-accent), rgba(60, 102, 92, 0)) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card-name {
+    color: #17343d !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-badge {
+    background: rgba(160, 127, 69, .12) !important;
+    color: #6e5a3c !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-badge.is-active {
+    background: rgba(60, 102, 92, .14) !important;
+    color: var(--tz-accent-deep) !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card-meta {
+    color: #5d5344 !important;
+}
+.stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .pack-card-desc {
+    color: #6c6252 !important;
+}
+
+/* 4) 窄屏：保持同一分区语言，收紧留白、允许题签换行 */
+@media (max-width: 900px) {
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] {
+        padding: 0 18px 20px 18px !important;
+        border-radius: 18px !important;
+        gap: .72rem !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section {
+        margin: 0 -18px !important;
+        padding: 17px 18px 15px 18px !important;
+        gap: 10px 12px !important;
+        border-radius: 17px 17px 0 0 !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-index {
+        width: 40px !important;
+        min-width: 40px !important;
+        height: 38px !important;
+        border-radius: 10px !important;
+        font-size: 15px !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-index.section-seal {
+        font-size: 18px !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-name {
+        font-size: 21px !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-zone {
+        margin-left: 0 !important;
+        font-size: 10.5px !important;
+        letter-spacing: .05em !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-desc {
+        margin-top: 10px !important;
+        font-size: 13px !important;
+        line-height: 1.68 !important;
+    }
+}
+@media (max-width: 560px) {
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] {
+        padding: 0 13px 17px 13px !important;
+        border-radius: 15px !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section {
+        margin: 0 -13px !important;
+        padding: 15px 13px 13px 13px !important;
+        border-radius: 14px 14px 0 0 !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-name {
+        font-size: 19px !important;
+    }
+    .stApp [data-testid="stMain"] [class*="st-key-teacher_zone_"] .section-zone {
+        white-space: normal !important;
+    }
+}
+
+/* 教师端移动端适配：隐藏占位侧栏、保留品牌，分区卷宗读全宽（仅教师分区页面） */
+@media (max-width: 900px) {
+    .stApp:has([class*="st-key-teacher_zone_"]) [data-testid="stSidebar"] {
+        display: none !important;
+    }
+    .stApp:has([class*="st-key-teacher_zone_"]) [data-testid="stMain"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        flex: 1 1 100% !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .topnav-inner {
+        padding-left: 12px !important;
+    }
+}
+@media (max-width: 768px) {
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .topnav-school,
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .topnav-name {
+        display: none !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .topnav-inner {
+        padding-right: 12px !important;
+        gap: 0 !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch {
+        right: 8px !important;
+        gap: 0 !important;
+        height: 34px !important;
+        top: 11px !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch .stButton {
+        width: auto !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch button[data-testid^="stBaseButton"] {
+        padding: 4px 6px !important;
+        font-size: 11px !important;
+        min-width: 0 !important;
+        min-height: 30px !important;
+        line-height: 1.3 !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch button[data-testid^="stBaseButton"] p {
+        font-size: 11px !important;
+    }
+}
+@media (max-width: 420px) {
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch button[data-testid^="stBaseButton"] {
+        padding: 4px 4px !important;
+        font-size: 10px !important;
+    }
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .st-key-nav_switch button[data-testid^="stBaseButton"] p {
+        font-size: 10px !important;
+    }
+}
+@media (max-width: 345px) {
+    .stApp.stApp:has([class*="st-key-teacher_zone_"]) .topnav-logo {
+        display: none !important;
+    }
+}
 </style>
 """), unsafe_allow_html=True)
 
@@ -5944,15 +6333,36 @@ def topic_label(name: str) -> str:
     return TOPIC_EN.get(name, name) if lang() == "en" else name
 
 
-def section_head(index: str, name: str, desc: str) -> None:
+def section_head(index: str, name: str, desc: str, zone: str = "") -> None:
     if lang() == "en" and name in SECTION_EN:
         name, desc = SECTION_EN[name]
+    zone_chip = f'<span class="section-zone">{html.escape(zone)}</span>' if zone else ""
     st.markdown(
         f'<div class="section" id="sec-{index}"><span class="section-index">{index}</span>'
-        f'<span class="section-name">{name}</span></div>'
+        f'<span class="section-name">{name}</span>{zone_chip}</div>'
         f'<div class="section-desc">{desc}</div>',
         unsafe_allow_html=True,
     )
+
+
+_TEACHER_ZONE_LABELS = {
+    "00": ("基础服务 · 模型通道", "AI SERVICE"),
+    "01": ("教学准备 · 教案设计", "LESSON PREP"),
+    "02": ("教学准备 · 随堂任务", "TASK ASSIGNMENT"),
+    "03": ("学情研判 · 多维诊断", "LEARNING ANALYTICS"),
+    "04": ("干预跟进 · 学业帮扶", "ACADEMIC SUPPORT"),
+    "05": ("课程资源 · 知识抽取", "CURRICULUM"),
+    "06": ("班级洞察 · 数据看板", "INSIGHT BOARD"),
+    "07": ("师生沟通 · 建议反馈", "FEEDBACK"),
+    "09": ("班级洞察 · 协同决策", "COLLABORATION"),
+}
+
+
+def teacher_section_head(index: str, name: str, desc: str) -> None:
+    """教师工作台分区标题：在通用标题上追加功能分区题签，不影响学生端。"""
+    label = _TEACHER_ZONE_LABELS.get(index)
+    zone = tr(label[0], label[1]) if label else ""
+    section_head(index, name, desc, zone=zone)
 
 
 # ================= 3.5 日志、导学策略与算法资料 =================
@@ -12011,7 +12421,7 @@ def render_mas_student() -> None:
 
 def render_mas_board(roster: list, course: str) -> None:
     """教师端：班级层面的 CAPA 协同决策 + 每个学生的分歧热点，供「先补哪一块」的教研讨论使用。"""
-    section_head(
+    teacher_section_head(
         "09",
         "课堂协同决策",
         "把「下一轮先补哪一块」交给四个智能体各提一次，再按合议规则定夺；意见分歧大的学生会单独列出来，方便约谈补测。",
@@ -16431,7 +16841,7 @@ def load_topic_pack() -> dict:
 
 def render_pack_manager() -> None:
     """教师端「课程包与知识点抽取」：一键把课程资料变成可运行的知识点结构。"""
-    section_head(
+    teacher_section_head(
         "05",
         "课程包与知识点抽取",
         "把任意课程资料切章节、抽知识点与判定要点，写入 topics.json 后立即生效——现场换课不改一行代码。",
@@ -17863,7 +18273,7 @@ SUPPORT_COLUMNS_EN = {
 
 def render_support(frame) -> None:
     """教师端「学业帮扶联动」：名单 + 介入方案 + 学工台账导出。"""
-    section_head(
+    teacher_section_head(
         "04",
         "学业帮扶联动",
         "把学生的真实卡点翻译成可执行的介入动作：卡点知识点 → 建议介入方式 → 谈话切入点 → 推荐材料。",
@@ -29130,19 +29540,15 @@ def render_suggestions_board(roster: list, course: str) -> None:
     _anon = sum(1 for r in rows if r.get("匿名"))
     _todo = sum(1 for r in rows if str(r.get("状态") or "待处理") == "待处理")
     _done = _total - _todo
-    st.markdown(
-        '<div class="lab-block-title">'
-        + tr("学生建议（实名 / 匿名）", "Student suggestions (named / anonymous)")
-        + "</div>"
-        '<div class="advice-meta">'
-        + tr(
+    teacher_section_head(
+        "07",
+        tr("学生建议", "Student suggestions"),
+        tr(
             "学生在「给老师建议」页提交的内容会出现在这里；匿名建议只显示「匿名同学」，"
             "不展示姓名与学号。回复后学生端可以直接看到。",
             "Anything students send from the Feedback tab lands here. Anonymous items never show a name or ID. "
             "Your reply is visible to the student right away.",
-        )
-        + "</div>",
-        unsafe_allow_html=True,
+        ),
     )
     st.markdown(
         f'<div class="stat-grid">'
@@ -29294,7 +29700,7 @@ def render_suggestions_board(roster: list, course: str) -> None:
 # ================= 6.9 教师端课堂洞察看板 =================
 def render_insight_board(roster: list, course: str) -> None:
     """班级洞察看板：KPI、知识点掌握热力图、全班薄弱点、一键周报与导出，全部基于本地数据。"""
-    section_head(
+    teacher_section_head(
         "06",
         "课堂洞察看板",
         "把全班数据压成一屏：谁在活跃、哪个知识点全班都弱、下周该补什么——可一键复制周报，也能直接导出 CSV。",
@@ -31584,8 +31990,16 @@ else:
         components.html(
             "<script>try{"
             "var d=window.parent.document;"
+            "function goJump(instant){"
             f"var el=d.getElementById('{_jump}');"
-            "if(el){el.scrollIntoView({behavior:'smooth',block:'start'});}"
+            "if(el){el.scrollIntoView({behavior:instant?'auto':'smooth',block:'start'});}"
+            "}"
+            "setTimeout(function(){goJump(false);},650);"
+            "setTimeout(function(){"
+            f"var el=d.getElementById('{_jump}');"
+            "if(el){var r=el.getBoundingClientRect();"
+            "if(r.top<100||r.top>260){goJump(true);}}"
+            "},1800);"
             "}catch(e){}</script>",
             height=0,
         )
@@ -31621,1037 +32035,1054 @@ else:
         for sid in roster:
             names = [n for n in roster_df.loc[roster_df["学号"] == sid, "姓名"].tolist() if n]
             roster_names[sid] = names[-1] if names else tr("未署名", "Unnamed")
-    st.markdown(
-        f'<div class="list-sub" style="margin:6px 0 4px">'
-        + tr(
-            f'我的学生（《{html.escape(t_course)}》）：<b>{len(roster)}</b> 人'
-            + ("" if roster else "　|　暂无绑定学生"),
-            f'My students (《{html.escape(course_label(t_course))}》): <b>{len(roster)}</b>'
-            + ("" if roster else " | No students bound yet"),
-        )
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-    if len(roster) >= 15:
+    with st.container(key="teacher_zone_roster", gap="medium"):
         st.markdown(
-            '<div class="advice-meta" style="margin:0 0 4px">'
-            + tr("学生较多，可用搜索快速定位。", "Many students — use search to find one quickly.")
-            + "</div>",
+            '<div class="section" id="sec-roster">'
+            '<span class="section-index section-seal">生</span>'
+            '<span class="section-name">'
+            + tr("我的学生", "My students")
+            + '<span class="section-course">'
+            + tr(f'《{html.escape(t_course)}》', f'《{html.escape(course_label(t_course))}》')
+            + '</span></span>'
+            '<span class="section-zone">'
+            + tr("师生互联 · 班级名册", "CLASS ROSTER")
+            + '</span></div>'
+            '<div class="section-desc roster-note">'
+            + (
+                tr(
+                    f'已绑定 <b>{len(roster)}</b> 位学生 · 可在下方查看、搜索与管理名单',
+                    f'<b>{len(roster)}</b> student(s) bound · view, search and manage the roster below',
+                )
+                if roster
+                else tr(
+                    "暂无绑定学生 · 在下方输入学号，把学生认领到自己名下",
+                    "No students bound yet · enter a student ID below to add one",
+                )
+            )
+            + '</div>',
             unsafe_allow_html=True,
         )
-    with st.form(key="add_student_form", clear_on_submit=True):
-        add_col1, add_col2 = st.columns([4, 1])
-        with add_col1:
-            new_sid = st.text_input(
-                tr("添加学生学号", "Student ID to add"),
-                placeholder=tr("输入学生学号，认领到自己名下", "Enter a student ID to claim under your name"),
-                label_visibility="collapsed",
-            )
-        with add_col2:
-            add_submit = st.form_submit_button(tr("添加学生", "Add student"), width="stretch")
-        if add_submit:
-            s_clean = (new_sid or "").strip()
-            if not s_clean:
-                notice(tr("请输入要添加的学生学号。", "Enter the student ID you want to add."), "warn")
-            elif not re.fullmatch(r"[A-Za-z0-9]{4,20}", s_clean):
-                notice(
-                    tr(
-                        "学号格式不正确：应为 4-20 位字母或数字。",
-                        "Invalid student ID: 4-20 letters or digits.",
-                    ),
-                    "warn",
-                )
-            elif s_clean in roster:
-                notice(tr("该学生已经在你的班级中。", "This student is already in your class."), "info")
-            else:
-                co_tids = [t for t in teachers_of(s_clean, t_course) if t != tid_now]
-                bind_student(s_clean, tid_now, t_course)
-                msg = tr(
-                    f"已把学生 {s_clean} 加入你的《{t_course}》班级。",
-                    f"Student {s_clean} has been added to your 《{t_course}》 class.",
-                )
-                if co_tids:
-                    msg += tr(
-                        f"该生在这门课还有任课教师 {'、'.join(co_tids)}，记录会同时出现在双方工作台。",
-                        f" This student is also taught by {'、'.join(co_tids)}; records show up on both "
-                        "workbenches.",
-                    )
-                notice(msg, "info")
-                st.rerun()
-
-    if roster:
-        with st.expander(
-            tr(f"查看与管理名单（{len(roster)} 人）", f"View & manage roster ({len(roster)})"),
-            expanded=False,
-        ):
-            roster_q = str(
-                st.text_input(
-                    tr("搜索学生", "Search students"),
-                    placeholder=tr("搜索姓名或学号，支持部分匹配", "Search by name or student ID (partial match)"),
-                    key="roster_search",
-                    label_visibility="collapsed",
-                )
-                or ""
-            ).strip()
-            # ---------- 课代表：可任命一至多人，保存后立即在名单与学生端生效 ----------
-            _rep_now = [s for s in rep_ids(t_course) if s in roster]
+        if len(roster) >= 15:
             st.markdown(
-                '<div class="list-title" style="margin:12px 0 2px">'
-                + tr("课代表（可任命多人）", "Course representatives (multiple allowed)")
-                + "</div>"
-                '<div class="list-sub" style="margin:0 0 6px">'
-                + tr(
-                    "课代表会出现在学生名单里，学生端也会显示身份；群发消息时可以只发给他们。",
-                    "Representatives are marked in the roster and shown on their own page; "
-                    "you can also message only them.",
-                )
+                '<div class="advice-meta" style="margin:0 0 4px">'
+                + tr("学生较多，可用搜索快速定位。", "Many students — use search to find one quickly.")
                 + "</div>",
                 unsafe_allow_html=True,
             )
-            _rep_pick = st.multiselect(
-                tr("课代表名单", "Representatives"),
-                roster,
-                default=_rep_now,
-                format_func=lambda s: (
-                    f"{roster_names.get(s, tr('未署名', 'Unnamed'))}（{s}）"
-                    if lang() == "zh"
-                    else f"{roster_names.get(s, tr('未署名', 'Unnamed'))} ({s})"
-                ),
-                key=f"rep_pick_{t_course}",
-                label_visibility="collapsed",
-            )
-            _rep_c1, _rep_c2 = st.columns([5, 2])
-            with _rep_c1:
-                st.caption(
-                    tr(
-                        f"当前 {len(_rep_now)} 人。取消勾选后保存即撤销。",
-                        f"{len(_rep_now)} now. Uncheck and save to revoke.",
-                    )
+        with st.form(key="add_student_form", clear_on_submit=True):
+            add_col1, add_col2 = st.columns([4, 1])
+            with add_col1:
+                new_sid = st.text_input(
+                    tr("添加学生学号", "Student ID to add"),
+                    placeholder=tr("输入学生学号，认领到自己名下", "Enter a student ID to claim under your name"),
+                    label_visibility="collapsed",
                 )
-            with _rep_c2:
-                if st.button(tr("保存课代表名单", "Save representatives"), key="rep_save", width="stretch"):
-                    _n = set_course_reps(t_course, _rep_pick, roster_names, tid_now)
-                    st.session_state.pop(f"rep_pick_{t_course}", None)
+            with add_col2:
+                add_submit = st.form_submit_button(tr("添加学生", "Add student"), width="stretch")
+            if add_submit:
+                s_clean = (new_sid or "").strip()
+                if not s_clean:
+                    notice(tr("请输入要添加的学生学号。", "Enter the student ID you want to add."), "warn")
+                elif not re.fullmatch(r"[A-Za-z0-9]{4,20}", s_clean):
                     notice(
-                        tr(f"已保存，《{t_course}》课代表 {_n} 人。", f"Saved — {_n} representative(s) for this course."),
-                        "ok",
+                        tr(
+                            "学号格式不正确：应为 4-20 位字母或数字。",
+                            "Invalid student ID: 4-20 letters or digits.",
+                        ),
+                        "warn",
                     )
+                elif s_clean in roster:
+                    notice(tr("该学生已经在你的班级中。", "This student is already in your class."), "info")
+                else:
+                    co_tids = [t for t in teachers_of(s_clean, t_course) if t != tid_now]
+                    bind_student(s_clean, tid_now, t_course)
+                    msg = tr(
+                        f"已把学生 {s_clean} 加入你的《{t_course}》班级。",
+                        f"Student {s_clean} has been added to your 《{t_course}》 class.",
+                    )
+                    if co_tids:
+                        msg += tr(
+                            f"该生在这门课还有任课教师 {'、'.join(co_tids)}，记录会同时出现在双方工作台。",
+                            f" This student is also taught by {'、'.join(co_tids)}; records show up on both "
+                            "workbenches.",
+                        )
+                    notice(msg, "info")
                     st.rerun()
-            roster_view = pd.DataFrame(
-                {
-                    "学号": [str(sid) for sid in roster],
-                    "姓名": [str(roster_names.get(sid, "未署名")) for sid in roster],
-                }
-            )
-            if roster_q:
-                hit = (
-                    roster_view["学号"].str.contains(roster_q, case=False, na=False)
-                    | roster_view["姓名"].str.contains(roster_q, case=False, na=False)
-                )
-                roster_view = roster_view[hit]
-            if roster_view.empty:
-                st.markdown(
-                    '<div class="list-sub" style="margin:6px 0 0">'
-                    + tr("没有匹配的学生", "No matching students")
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-            _rep_set = set(rep_ids(t_course))
-            for sid in roster_view["学号"].tolist():
-                r_col1, r_col2 = st.columns([6, 1])
-                with r_col1:
-                    _badge = (
-                        f'<span class="rep-badge">{tr("课代表", "Rep")}</span>'
-                        if sid in _rep_set
-                        else ""
-                    )
-                    st.markdown(
-                        f'<div class="list-sub" style="margin:6px 0 0">'
-                        f'{html.escape(roster_names.get(sid, "未署名"))}（{html.escape(sid)}）{_badge}</div>',
-                        unsafe_allow_html=True,
-                    )
-                with r_col2:
-                    if st.button(tr("移除", "Remove"), key=f"rm_student_{sid}"):
-                        # 只解除你在这门课与该学生的关系，其他任课教师与另一学科不受影响
-                        unbind_student(sid, t_course, tid_now)
-                        st.rerun()
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
-
-    # ---------- AI 通道状态与自检（未配置密钥时整块隐藏） ----------
-    if API_KEY:
-        section_head(
-            "00",
-            tr("AI 通道", "AI channel"),
-            tr(
-                "判分、掌握度、区分度与诊断始终由本地算法完成；这里只检查生成类功能所用的大模型是否连通。",
-                "Grading, mastery, discrimination and diagnosis are computed locally; this block only "
-                "checks whether the LLM used for text generation is reachable.",
-            ),
-        )
-        render_ai_channel_card()
-
-    # ---------- 智能备课 ----------
-    section_head("01", "智能备课", "基于本地知识库片段，生成教学目标、重难点、导入案例与课堂互动问题。")
-
-    topic = st.text_input(
-        tr("备课主题", "Lesson topic"),
-        placeholder=tr("例：缺陷检测", "e.g. edge detection"),
-        key="lesson_topic",
-        label_visibility="collapsed",
-    )
-    if st.button(tr("生成教案", "Generate lesson plan")):
-        if topic:
-            with st.spinner(tr("AI 正在结合教材生成深度教案...", "AI is drafting an in-depth lesson plan from the material...")):
-                relevant_chunks = [chunk for chunk in st.session_state.chunks if topic in chunk][:3]
-                context = (
-                    "\n\n".join([f"【教材片段{i + 1}】：{chunk}" for i, chunk in enumerate(relevant_chunks)])
-                    if relevant_chunks
-                    else "本地未找到，请通用生成。"
-                )
-                prompt_teacher = (
-                    f"你是一位工科教授。请根据资料为“{topic}”写教案。"
-                    f"包含：教学目标、重难点、导入案例、课堂互动问题。\n资料：{context}"
-                )
-                lesson = api_chat(prompt_teacher, temperature=0.4, timeout=90, model=MODEL_STRONG)
-                if lesson:
-                    st.markdown(lesson)
-                else:
-                    notice(
-                        tr(
-                            "生成失败，请检查网络或密钥后重试。",
-                            "Generation failed — check your network or API key and try again.",
-                        ),
-                        "error",
-                    )
-        else:
-            notice(tr("请先输入备课主题。", "Enter a lesson topic first."), "warn")
-
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
-
-    # ---------- 布置随堂任务 ----------
-    section_head("02", "布置随堂任务", "先让 AI 生成题目草稿，确认无误后一键发布给本学科本班学生。")
-    _task_flash = st.session_state.pop("teacher_task_flash", None)
-    if _task_flash:
-        notice(_task_flash, "ok")
-
-    task_topic = st.text_input(
-        tr("任务主题 / 要求", "Task topic / requirements"),
-        placeholder=tr("例：关于 Canny 边缘检测的 2 道选择题", "e.g. two multiple-choice questions on Canny edge detection"),
-        label_visibility="collapsed",
-    )
-
-    if st.button(tr("让 AI 生成题目草稿", "Draft questions with AI")):
-        if task_topic:
-            with st.spinner(tr("AI 正在出题...", "AI is drafting questions...")):
-                prompt_gen = (
-                    f"你是本课程（当前课程包）的授课教师。请针对主题：'{task_topic}'，"
-                    "生成具体的随堂练习题（包含题目和选项）。"
-                )
-                draft = api_chat(prompt_gen, temperature=0.7, timeout=90, model=MODEL_STRONG)
-                if draft:
-                    st.session_state.task_draft = draft
-                    st.info(st.session_state.task_draft)
-                else:
-                    notice(
-                        tr(
-                            "生成失败，请检查网络或密钥后重试。",
-                            "Generation failed — check your network or API key and try again.",
-                        ),
-                        "error",
-                    )
-        else:
-            notice(tr("请先输入任务主题。", "Enter a task topic first."), "warn")
-
-    if "task_draft" in st.session_state:
-        if st.button(tr("确认发布任务给全班", "Publish task to the class")):
-            try:
-                assignments = load_assignments()
-
-                new_task = {
-                    "topic": task_topic,
-                    "content": st.session_state.task_draft,
-                    "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-                    "课程包": t_course,
-                    "发布人工号": tid_now,
-                    "发布人姓名": str(st.session_state.get("teacher_name") or "").strip(),
-                }
-                assignments.append(new_task)
-                register_teacher_name(tid_now, new_task["发布人姓名"])
-
-                with open(ASSIGN_FILE, "w", encoding="utf-8") as f:
-                    json.dump(assignments, f, ensure_ascii=False, indent=2)
-
-                notice(
-                    tr(
-                        "任务已成功发布，本学科学生刷新页面即可看到。",
-                        "Task published — students in this course will see it after refreshing.",
-                    ),
-                    "ok",
-                )
-                del st.session_state.task_draft
-            except Exception as e:
-                notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
-
-    st.markdown(
-        '<div class="advice-meta" style="margin:10px 0 6px">'
-        + tr(
-            "没有 API Key 或想立刻演示？可以手写题目直接发布，也可以一键发布一道内置示例题。",
-            "No API key, or want to demo right away? Write the question yourself or publish a built-in sample task.",
-        )
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-    with st.form(key="manual_task_form", clear_on_submit=True):
-        manual_q = st.text_area(
-            tr("手写题目", "Write a question"),
-            placeholder=tr(
-                "直接粘贴或手写题目，确认后发布给本学科本班学生",
-                "Paste or type a question, then publish it to your students in this course",
-            ),
-            height=120,
-            label_visibility="collapsed",
-        )
-        manual_publish = st.form_submit_button(
-            tr("直接发布手写题目", "Publish my question"), type="primary", width="stretch"
-        )
-    if manual_publish:
-        _content = str(manual_q or "").strip()
-        _topic = str(task_topic or "").strip() or locate_topic(_content, default="")
-        if not _content:
-            notice(tr("题目内容不能为空。", "The question cannot be empty."), "warn")
-        elif not _topic:
-            notice(
-                tr(
-                    "请在上方「任务主题」里填写这道题对应的知识点，便于学情诊断归类。",
-                    "Fill in the knowledge point in 「Task topic」 above so analytics can classify it.",
-                ),
-                "warn",
-            )
-        else:
-            try:
-                publish_task(_topic, _content, tid_now, str(st.session_state.get("teacher_name") or ""), t_course)
-                notice(
-                    tr("任务已发布，学生端「我的任务」立即可见。", "Task published — students see it under Tasks."),
-                    "ok",
-                )
-            except Exception as e:
-                notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
-
-    if st.button(
-        tr("一键发布内置示例任务", "Publish the built-in sample task"),
-        key="demo_task_publish",
-        help=tr(
-            "从当前学科的内置题库取一道题直接发布，答辩现场无需输入任何内容。",
-            "Publishes one question from the built-in bank for the current course — nothing to type on stage.",
-        ),
-    ):
-        _sample = DEMO_TASK_BANK.get(t_course) or DEMO_TASK_BANK[DEFAULT_COURSE]
-        _sample_topic = _sample[0]
-        _sample_content = tr(_sample[1], _sample[2])
-        try:
-            publish_task(
-                _sample_topic, _sample_content, tid_now, str(st.session_state.get("teacher_name") or ""), t_course
-            )
-            notice(
-                tr(
-                    "示例任务已发布：切到学生端「我的任务」即可提交并看到即时批改。",
-                    "Sample task published — switch to the student Tasks page to submit and see instant grading.",
-                ),
-                "ok",
-            )
-        except Exception as e:
-            notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
-
-    # 只列本人（同工号 + 同学科）发布过的任务，避免跨学科、跨教师串台
-    my_tasks = [
-        t for t in load_assignments()
-        if task_course(t) == t_course and str(t.get("发布人工号") or "").strip() == tid_now
-    ]
-    if my_tasks:
-        with st.expander(
-            tr(
-                f"我已发布的《{t_course}》任务：{len(my_tasks)} 条",
-                f"Tasks I published for 《{t_course}》: {len(my_tasks)}",
-            )
-        ):
-            for t in reversed(my_tasks):
-                sub_n, sub_total, sub_names = task_sub_stats(t, roster)
-                rate = int(sub_n / sub_total * 100) if sub_total else 0
-                _sub_set = {
-                    str(r.get("学号") or "")
-                    for r in load_submissions()
-                    if str(r.get("任务键") or "") == task_key(t)
-                }
-                _pending = [str(s) for s in roster if str(s) not in _sub_set]
-                _pending_text = (
-                    tr("　· 未提交：", " | pending: ") + tr("、", ", ").join(_pending) if _pending else ""
-                )
-                st.markdown(
-                    f'<div class="advice-meta">'
-                    + tr(
-                        f'· {html.escape(str(t.get("topic") or "未命名任务"))}'
-                        f'（发布于 {html.escape(str(t.get("time") or ""))}）'
-                        f'　已提交 <b>{sub_n} / {sub_total}</b>（完成率 {rate}%）',
-                        f'· {html.escape(topic_label(str(t.get("topic") or "Untitled task")))}'
-                        f' (published {html.escape(str(t.get("time") or ""))})'
-                        f' | submitted <b>{sub_n} / {sub_total}</b> ({rate}% done)',
-                    )
-                    + f'<span style="color:#9aa3ad">{html.escape(_pending_text)}</span>'
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-                if st.button(
-                    tr("撤销发布", "Withdraw"),
-                    key=f"unpub_{task_key(t)}",
-                    help=tr(
-                        "发错题时撤回：学生端刷新后不再显示这条任务；已产生的提交记录保留在学习日志里，不会删除。",
-                        "Withdraw a task published by mistake: students no longer see it after refreshing; "
-                        "submissions already made stay in the learning log.",
-                    ),
-                ):
-                    _keep = [x for x in load_assignments() if task_key(x) != task_key(t)]
-                    try:
-                        with open(ASSIGN_FILE, "w", encoding="utf-8") as f:
-                            json.dump(_keep, f, ensure_ascii=False, indent=2)
-                    except Exception as e:
-                        notice(tr(f"撤销失败：{e}", f"Withdraw failed: {e}"), "error")
-                    else:
-                        st.session_state["teacher_task_flash"] = tr(
-                            f"已撤销任务「{t.get('topic') or '未命名任务'}」"
-                            f"（学生已提交 {sub_n} 份，记录保留在学习日志中）。",
-                            f"Withdrew task 「{topic_label(str(t.get('topic') or 'Untitled task'))}」"
-                            f" ({sub_n} submission(s) kept in the learning log).",
-                        )
-                        st.rerun()
-
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
-
-    # ---------- 多维度学情诊断 ----------
-    section_head("03", "多维度学情诊断", "汇总实验、提问与测验数据，自动生成每位学生的个性化学习建议。")
-    _advice_flash = st.session_state.pop("advice_flash", None)
-    if _advice_flash:
-        notice(_advice_flash, "ok")
-    df = None
-    if os.path.exists(LOG_FILE):
-        try:
-            df = pd.read_csv(LOG_FILE, on_bad_lines="skip").reindex(columns=LOG_COLUMNS)
-            df["学号"] = df["学号"].fillna("").astype(str).str.strip()
-            pack_col = df["课程包"].fillna("").astype(str).str.strip()
-            df["课程包"] = pack_col.where(pack_col != "", DEFAULT_COURSE)
-            # 学科隔离：只统计「本学科 roster 内」的学生，且只看本学科课程包下的记录
-            df = df[df["学号"].isin(set(roster)) & (df["课程包"] == t_course)]
-        except Exception:
-            notice(
-                tr(
-                    "读取数据表失败，可能是文件格式损坏。",
-                    "Failed to read the data table — the file may be corrupted.",
-                ),
-                "error",
-            )
-
-    if df is None or df.empty:
-        if not roster:
-            notice(
-                tr(
-                    "你名下还没有学生：在上方输入学号添加，或让学生登录时填写你的工号。",
-                    "No students yet: add a student ID above, or ask students to enter your staff ID at sign-in.",
-                )
-            )
-        else:
-            notice(
-                tr(
-                    "暂无学生数据，请让学生端先进行几次提问、实验和测验。",
-                    "No student data yet — ask students to make a few questions, experiments or quizzes first.",
-                )
-            )
-    else:
-        # 归一化学号与姓名，构造学生下拉列表
-        records = df.copy()
-        records["学号"] = records["学号"].fillna("").astype(str).str.strip()
-        records["姓名"] = records["姓名"].fillna("").astype(str).str.strip()
-        records = records[records["学号"] != ""]
-
-        if records.empty:
-            notice(
-                tr(
-                    "暂无可用的学号记录，请让学生端重新登录并产生学习记录。",
-                    "No usable student-ID records — ask students to sign in again and generate learning records.",
-                )
-            )
-        else:
-            pairs = records.groupby("学号")["姓名"].apply(
-                lambda s: next((x for x in reversed(list(s)) if x), tr("未署名", "Unnamed"))
-            )
-            diag_q = str(
-                st.text_input(
-                    tr("搜索学生", "Search students"),
-                    placeholder=tr("搜索学生姓名或学号", "Search by student name or ID"),
-                    key="diag_search",
-                    label_visibility="collapsed",
-                )
-                or ""
-            ).strip()
-            # 搜索只影响「查看范围」与明细表，统计卡仍按全量记录计算
-            shown_pairs = pairs
-            if diag_q:
-                pair_frame = pd.DataFrame(
-                    {
-                        "学号": [str(sid) for sid in pairs.index],
-                        "姓名": [str(name) for name in pairs.values],
-                    }
-                )
-                hit = (
-                    pair_frame["学号"].str.contains(diag_q, case=False, na=False)
-                    | pair_frame["姓名"].str.contains(diag_q, case=False, na=False)
-                )
-                hit_sids = {str(sid) for sid in pair_frame.loc[hit, "学号"]}
-                shown_pairs = pairs[[str(sid) in hit_sids for sid in pairs.index]]
-            overview_label = tr("班级总览", "Class overview")
-            scope_options = [overview_label] + [
-                f"{name} · {sid}" for sid, name in shown_pairs.items()
-            ]
-            if st.session_state.get("teacher_scope") not in scope_options:
-                st.session_state.teacher_scope = scope_options[0]
-            scope = st.selectbox(
-                tr("查看范围", "Scope"),
-                scope_options,
-                key="teacher_scope",
-                help=tr(
-                    "选择「班级总览」查看全班汇总，或选择具体学生只看他个人的记录。",
-                    "Pick Class overview for the whole class, or one student to see that student's records only.",
-                ),
-            )
-
-            is_single = scope != overview_label
-            if is_single:
-                sel_sid = scope.split(" · ")[-1].strip()
-                cur = records[records["学号"] == sel_sid]
-                sel_name = pairs.get(sel_sid, tr("未署名", "Unnamed"))
-            else:
-                cur = records
-                sel_name = ""
-
-            # 明细表按搜索词收窄；统计卡沿用上面的全量统计口径
-            if diag_q:
-                keep_sids = {str(sid) for sid in shown_pairs.index}
-                cur_show = cur[cur["学号"].isin(keep_sids)]
-            else:
-                cur_show = cur
-
-            if diag_q and shown_pairs.empty:
-                st.markdown(
-                    '<div class="list-sub" style="margin:2px 0 10px">'
-                    + tr("没有匹配的学生，请调整搜索关键词。", "No matching students — adjust your keywords.")
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-
-            asks = int((cur["交互类型"] == "提问答疑").sum())
-            exps = int((cur["交互类型"].isin(["图像实验", "算法实验"])).sum())
-            blocks = int((cur["交互类型"] == "代答拦截").sum())
-            verifies = cur[cur["交互类型"] == "理解验证"]
-            fails = int(verifies["评测结果"].eq("未通过").sum())
-            wins = int(verifies["评测结果"].eq("通过").sum())
-            quiz = cur[cur["交互类型"].isin(["完成作业", "理解验证"])]
-            judged = quiz[quiz["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
-            accuracy = (
-                round(judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
-                if len(judged)
-                else 0.0
-            )
-
-            if is_single:
-                st.markdown(
-                    '<div class="list-sub" style="margin:2px 0 10px">'
-                    + tr(
-                        f"当前查看：{html.escape(sel_name)} · 学号 {html.escape(sel_sid)}"
-                        f"　（仅统计该生的学习记录）",
-                        f"Viewing: {html.escape(sel_name)} · ID {html.escape(sel_sid)}"
-                        " (this student's records only)",
-                    )
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-                st.markdown(
-                    f'<div class="stat-grid">'
-                    f'<div class="stat-card"><div class="stat-label">{tr("提问次数", "Questions")}</div>'
-                    f'<div class="stat-value">{asks}</div>'
-                    f'<div class="stat-note">{tr("次提问", "questions")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("实验操作", "Experiments")}</div>'
-                    f'<div class="stat-value">{exps}</div>'
-                    f'<div class="stat-note">{tr("次实验", "experiments")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("测验正确率", "Quiz accuracy")}</div>'
-                    f'<div class="stat-value">{accuracy}%</div>'
-                    f'<div class="stat-note">{tr("次作答", "answers")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("理解验证", "Verification")}</div>'
-                    f'<div class="stat-value">{wins} / {wins + fails}</div>'
-                    f'<div class="stat-note">{tr("次通过", "passed")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
-                    f'<div class="stat-value">{len(cur)}</div>'
-                    f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-            else:
-                st.markdown(
-                    f'<div class="stat-grid">'
-                    f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
-                    f'<div class="stat-value">{len(cur)}</div>'
-                    f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("参与学生", "Active students")}</div>'
-                    f'<div class="stat-value">{cur["学号"].nunique()}</div>'
-                    f'<div class="stat-note">{tr("名学生", "students")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("提问次数", "Questions")}</div>'
-                    f'<div class="stat-value">{asks}</div>'
-                    f'<div class="stat-note">{tr("次提问", "questions")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("实验操作", "Experiments")}</div>'
-                    f'<div class="stat-value">{exps}</div>'
-                    f'<div class="stat-note">{tr("次实验", "experiments")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("测验正确率", "Quiz accuracy")}</div>'
-                    f'<div class="stat-value">{accuracy}%</div>'
-                    f'<div class="stat-note">{tr("次作答", "answers")}</div></div>'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-
-            # 五步卡点统计：前三步按提问次数计，理解验证按作答数计，反馈补救按未通过数计
-            stage_pairs = [
-                (tr("知识定位", "Locate"), asks),
-                (tr("认知诊断", "Diagnose"), asks),
-                (tr("递进提问", "Question"), asks),
-                (tr("理解验证", "Verify"), int(len(verifies))),
-                (tr("反馈补救", "Remedy"), fails),
-                (tr("代答拦截", "Answer blocking"), blocks),
-            ]
-            st.markdown(
-                '<div class="lab-block-title">'
-                + tr("五步递进式导学卡点", "Five-step guided-cycle checkpoints")
-                + '</div>'
-                '<div class="stage-mini">'
-                + "".join(
-                    f'<div class="stage-mini-item"><div class="stage-mini-name">{name}</div>'
-                    f'<div class="stage-mini-value">{value}</div></div>'
-                    for name, value in stage_pairs
-                )
-                + "</div>"
-                '<div class="advice-meta" style="margin-top:2px">'
-                + tr(
-                    "计数口径：前三步按提问次数，理解验证按作答次数，反馈补救按未通过次数。",
-                    "Counting: the first three steps by questions asked, verification by attempts, and "
-                    "remediation by failed attempts.",
-                )
-                + "</div>",
-                unsafe_allow_html=True,
-            )
-
-            if blocks:
-                block_rows = cur[cur["交互类型"] == "代答拦截"].copy()
-                block_rows["知识点"] = (
-                    block_rows["提问/主题"].fillna("").astype(str).apply(lambda t: locate_topic(t, default=""))
-                )
-                dist = block_rows[block_rows["知识点"] != ""]["知识点"].value_counts()
-                if len(dist):
-                    st.markdown(
-                        '<div class="lab-block-title">'
-                        + tr("代答拦截分布（按知识点）", "Answer-blocking events by knowledge point")
-                        + '</div>'
-                        '<div class="advice-meta">'
-                        + tr(
-                            '学生直接索要答案时被拦下的次数分布，用于判断哪些知识点最容易被"跳过思考"。',
-                            "How often students were stopped while asking for the answer outright — shows which "
-                            "knowledge points get skipped most.",
-                        )
-                        + "</div>",
-                        unsafe_allow_html=True,
-                    )
-                    if len(dist) > 1:
-                        st.bar_chart(dist, horizontal=True)
-                    else:
-                        st.markdown(
-                            '<div class="advice-meta">'
-                            + tr(
-                                f"目前拦截只集中在「{html.escape(topic_label(str(dist.index[0])))}」一个知识点，共 "
-                                f"{int(dist.iloc[0])} 次；等拦截分散到多个知识点后，这里会换成分布条形图。",
-                                f"So far every block sits on a single knowledge point — "
-                                f"{html.escape(topic_label(str(dist.index[0])))} ({int(dist.iloc[0])} times). "
-                                "The distribution chart appears once more knowledge points are involved.",
-                            )
-                            + "</div>",
-                            unsafe_allow_html=True,
-                        )
-
-            lv = question_level_stats(cur)
-            if lv["total"]:
-                st.markdown(
-                    '<div class="lab-block-title">'
-                    + tr("提问层级升级（拦截后重问）", "Question-level upgrade after a block")
-                    + '</div>'
-                    '<div class="advice-meta">'
-                    + tr(
-                        "每句提问按认知层级本地分级：记忆 → 理解 → 应用 → 分析。被拦下后重新提问、层级是否上移，"
-                        "是这套系统能拿出来的育人证据；分级规则固定在代码里，不经过大模型，可逐条复核。",
-                        "Every question is graded locally by cognitive level: recall → understand → apply → analyze. "
-                        "Whether the re-asked question moves up is the teaching evidence this system can show, and "
-                        "the rules are fixed in code rather than routed through an LLM.",
-                    )
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-                _lv_total = lv["total"]
-                _lv_reask = lv["reask"]
-                _lv_up = lv["upgraded"]
-                _lv_up_rate = (_lv_up / _lv_reask * 100) if _lv_reask else 0
-                _lv_high_rate = lv["high"] / _lv_total * 100
-                _lv_up_note = tr(
-                    f"其中 {_lv_up} 次层级上移（{_lv_up_rate:.0f}%）",
-                    f"{_lv_up} moved up ({_lv_up_rate:.0f}%)",
-                )
-                st.markdown(
-                    f'<div class="stat-grid">'
-                    f'<div class="stat-card"><div class="stat-label">{tr("提问总数", "Questions")}</div>'
-                    f'<div class="stat-value">{_lv_total}</div>'
-                    f'<div class="stat-note">{tr("次（含被拦截）", "incl. blocked")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("拦截后重问", "Re-asked after block")}</div>'
-                    f'<div class="stat-value">{_lv_reask}</div>'
-                    f'<div class="stat-note">{_lv_up_note}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">{tr("高阶提问占比", "Higher-order share")}</div>'
-                    f'<div class="stat-value">{_lv_high_rate:.0f}%</div>'
-                    f'<div class="stat-note">{tr("应用 + 分析", "apply + analyze")}</div></div>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-                _lv_labels = [tr(zh, en) for zh, en in Q_LEVEL_LABELS]
-                st.bar_chart(pd.Series(lv["counts"], index=_lv_labels), horizontal=True)
-
-            pred_rows = cur[cur["交互类型"] == "参数预测"]
-            if len(pred_rows):
-                pred_hit = int((pred_rows["评测结果"] == "一致").sum())
-                pred_total = len(pred_rows)
-                st.markdown(
-                    f'<div class="stat-grid">'
-                    f'<div class="stat-card"><div class="stat-label">'
-                    f'{tr("实验台预测记录", "Lab predictions")}</div>'
-                    f'<div class="stat-value">{pred_total}</div>'
-                    f'<div class="stat-note">{tr("运行前先写预期的次数", "predictions written before running")}</div></div>'
-                    f'<div class="stat-card"><div class="stat-label">'
-                    f'{tr("预测与实际一致", "Prediction matched result")}</div>'
-                    f'<div class="stat-value">{pred_hit}</div>'
-                    f'<div class="stat-note">'
-                    f'{tr(f"一致率 {pred_hit / pred_total * 100:.0f}%", f"match rate {pred_hit / pred_total * 100:.0f}%")}'
-                    f'</div></div>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-
-            if cur_show.empty:
-                st.markdown(
-                    '<div class="list-sub" style="margin:14px 0 8px">'
-                    + tr("没有匹配的学习记录", "No matching learning records")
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-            else:
-                st.markdown(
-                    f'<div class="list-sub" style="margin:14px 0 8px">'
-                    + tr(
-                        f"最近 {min(len(cur_show), 8)} 条学习记录",
-                        f"Latest {min(len(cur_show), 8)} records",
-                    )
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-                show = cur_show.tail(8).copy()
-                keep_cols = ["时间", "姓名", "交互类型", "提问/主题", "评测结果"]
-                show = show[[c for c in keep_cols if c in show.columns]]
-                for col in ("时间", "评测结果"):
-                    if col in show.columns:
-                        show[col] = show[col].fillna("—").astype(str)
-                # 英文界面只重命名展示副本，内部列名与导出逻辑不变
-                if lang() == "en":
-                    for col in ("交互类型", "评测结果"):
-                        if col in show.columns:
-                            show[col] = show[col].map(log_value_en)
-                    show = show.rename(columns={c: LOG_COLUMNS_EN.get(c, c) for c in show.columns})
-                st.dataframe(
-                    show,
-                    hide_index=True,
-                    width="stretch",
-                    height=min(340, 44 + 35 * len(show)),
-                    column_config={
-                        tr(zh_col, LOG_COLUMNS_EN[zh_col]): st.column_config.TextColumn(
-                            tr(zh_col, LOG_COLUMNS_EN[zh_col]), width=width
-                        )
-                        for zh_col, width in (
-                            ("时间", "medium"),
-                            ("姓名", "small"),
-                            ("交互类型", "small"),
-                            ("提问/主题", "medium"),
-                            ("评测结果", "small"),
-                        )
-                    },
-                )
-                _result_col = "评测结果" if "评测结果" in show.columns else "Result"
-                if "—" in set(show[_result_col].astype(str)):
-                    st.caption(
-                        tr(
-                            "「—」表示该行是实验操作记录，本身不需要判定。",
-                            "A dash marks an experiment run, which needs no grading.",
-                        )
-                    )
-
-            # 错题知识点
-            weak = weak_points(cur)
-            bad = cur[cur["评测结果"].isin(["错误", "未通过"])]
-            tags = "".join(f'<span class="tag">{html.escape(topic_label(str(w)))}</span>' for w in weak)
-            if not tags:
-                tags = f'<span class="tag tag-ok">{tr("暂无明显薄弱点", "No clear weak point yet")}</span>'
-            bad_lines = "".join(
-                f'<div class="advice-meta">· {html.escape(topic_label(str(topic))[:46])}'
-                f'（{html.escape(log_value_en(str(result)))}）</div>'
-                for topic, result in zip(bad["提问/主题"].tail(5), bad["评测结果"].tail(5))
-            )
-            if not bad_lines:
-                bad_lines = (
-                    f'<div class="advice-meta">{tr("暂无错题记录，继续保持。", "No wrong answers recorded — keep it up.")}</div>'
-                )
-            st.markdown(
-                '<div class="lab-block-title">'
-                + tr("错题知识点", "Knowledge points behind mistakes")
-                + '</div>'
-                f'<div style="margin-bottom:8px">{tags}</div>'
-                f"{bad_lines}",
-                unsafe_allow_html=True,
-            )
-
-            render_radar(
-                radar_scores(cur),
-                tr(
-                    f"{sel_name} 个人掌握度雷达图",
-                    f"{sel_name} · personal mastery radar",
-                )
-                if is_single
-                else tr("班级知识点掌握度雷达图", "Class knowledge-point mastery radar"),
-            )
-
-            render_plkt_panel(cur)
-
-            if not is_single:
-                # 多学生对比：选 2–3 人叠加雷达，答辩时一眼看出差距集中在哪一维
-                _cmp_pool = sorted({str(s).strip() for s in cur["学号"] if str(s).strip()})
-                if len(_cmp_pool) >= 2:
-                    _cmp_sel = st.multiselect(
-                        tr("雷达对比：选择 2–3 名学生", "Radar comparison: pick 2–3 students"),
-                        _cmp_pool,
-                        format_func=lambda s: (
-                            f"{pairs.get(str(s), str(s))}（{s}）"
-                            if lang() == "zh"
-                            else f"{pairs.get(str(s), str(s))} ({s})"
-                        ),
-                        max_selections=3,
-                        key="radar_compare_sel",
-                        placeholder=tr("选择 2–3 名学生后自动生成对比图", "Pick 2–3 students to compare"),
-                        help=tr(
-                            "掌握度为本地估算（0–100），用于课堂快速对比，不依赖接口。",
-                            "Mastery is estimated locally (0–100) for quick classroom comparison, no API needed.",
-                        ),
-                    )
-                    if len(_cmp_sel) >= 2:
-                        render_radar_compare(
-                            [
-                                (
-                                    pairs.get(str(s), str(s)),
-                                    radar_scores(cur[cur["学号"].astype(str).str.strip() == str(s)]),
-                                )
-                                for s in _cmp_sel
-                            ],
-                            tr("学生知识点掌握度对比", "Mastery comparison across students"),
-                        )
-
-            st.markdown(
-                '<div class="lab-block-title">'
-                + tr("个性化学习建议", "Personalised learning advice")
-                + "</div>",
-                unsafe_allow_html=True,
-            )
-
-            if is_single:
-                tips = build_student_advice(cur)
-                tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
-                acc_text = f"{accuracy}%"
-                st.markdown(
-                    f'<div class="advice-card">'
-                    f'<div class="advice-name">{html.escape(sel_name)}'
-                    f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
-                    + tr(f" · 学号 {html.escape(sel_sid)}", f" · ID {html.escape(sel_sid)}")
-                    + f'</span></div>'
-                    f'<div class="advice-meta">'
-                    + tr(
-                        f"提问 {asks} 次 · 实验 {exps} 次 · 测验正确率 {acc_text} · 反馈补救 {fails} 次",
-                        f"{asks} questions · {exps} experiments · accuracy {acc_text} · "
-                        f"{fails} remediation rounds",
-                    )
-                    + f'</div>'
-                    f'<div style="margin-bottom:10px">{tags}</div>'
-                    f'<ul class="advice-list">{tip_html}</ul>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-                with st.expander(tr("给该生发送学习建议", "Send this student advice"), expanded=False):
-                    render_send_advice(sel_sid, sel_name, t_course, template="\n".join(tips))
-            else:
-                # 学生卡片排序：默认按正确率从低到高，方便一眼找出最需要关注的人
-                _sort_labels = {
-                    tr("正确率从低到高（优先关注）", "Accuracy: low to high (watch first)"): "acc_asc",
-                    tr("正确率从高到低", "Accuracy: high to low"): "acc_desc",
-                    tr("参与度从高到低", "Engagement: high to low"): "act",
-                    tr("按学号", "By student ID"): "sid",
-                }
-                _sort_mode = _sort_labels[
-                    st.selectbox(
-                        tr("学生卡片排序", "Sort student cards"),
-                        list(_sort_labels.keys()),
-                        key="card_sort",
-                        label_visibility="collapsed",
-                    )
-                ]
-                _card_q = str(
+        if roster:
+            with st.expander(
+                tr(f"查看与管理名单（{len(roster)} 人）", f"View & manage roster ({len(roster)})"),
+                expanded=False,
+            ):
+                roster_q = str(
                     st.text_input(
                         tr("搜索学生", "Search students"),
-                        placeholder=tr(
-                            "搜索姓名、学号或卡点知识点，支持部分匹配",
-                            "Search by name, student ID or weak topic (partial match)",
-                        ),
-                        key="card_search",
+                        placeholder=tr("搜索姓名或学号，支持部分匹配", "Search by name or student ID (partial match)"),
+                        key="roster_search",
                         label_visibility="collapsed",
                     )
                     or ""
                 ).strip()
+                # ---------- 课代表：可任命一至多人，保存后立即在名单与学生端生效 ----------
+                _rep_now = [s for s in rep_ids(t_course) if s in roster]
                 st.markdown(
-                    '<div class="advice-meta" style="margin:2px 0 8px">'
+                    '<div class="list-title" style="margin:12px 0 2px">'
+                    + tr("课代表（可任命多人）", "Course representatives (multiple allowed)")
+                    + "</div>"
+                    '<div class="list-sub" style="margin:0 0 6px">'
                     + tr(
-                        "学生卡片默认收起：名单再长也只占一行，点开谁就看谁，展开后可直接给他发学习建议。",
-                        "Student cards are collapsed by default: even a long roster stays one line each — open "
-                        "one to read the advice and send a message.",
+                        "课代表会出现在学生名单里，学生端也会显示身份；群发消息时可以只发给他们。",
+                        "Representatives are marked in the roster and shown on their own page; "
+                        "you can also message only them.",
+                    )
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
+                _rep_pick = st.multiselect(
+                    tr("课代表名单", "Representatives"),
+                    roster,
+                    default=_rep_now,
+                    format_func=lambda s: (
+                        f"{roster_names.get(s, tr('未署名', 'Unnamed'))}（{s}）"
+                        if lang() == "zh"
+                        else f"{roster_names.get(s, tr('未署名', 'Unnamed'))} ({s})"
+                    ),
+                    key=f"rep_pick_{t_course}",
+                    label_visibility="collapsed",
+                )
+                _rep_c1, _rep_c2 = st.columns([5, 2])
+                with _rep_c1:
+                    st.caption(
+                        tr(
+                            f"当前 {len(_rep_now)} 人。取消勾选后保存即撤销。",
+                            f"{len(_rep_now)} now. Uncheck and save to revoke.",
+                        )
+                    )
+                with _rep_c2:
+                    if st.button(tr("保存课代表名单", "Save representatives"), key="rep_save", width="stretch"):
+                        _n = set_course_reps(t_course, _rep_pick, roster_names, tid_now)
+                        st.session_state.pop(f"rep_pick_{t_course}", None)
+                        notice(
+                            tr(f"已保存，《{t_course}》课代表 {_n} 人。", f"Saved — {_n} representative(s) for this course."),
+                            "ok",
+                        )
+                        st.rerun()
+                roster_view = pd.DataFrame(
+                    {
+                        "学号": [str(sid) for sid in roster],
+                        "姓名": [str(roster_names.get(sid, "未署名")) for sid in roster],
+                    }
+                )
+                if roster_q:
+                    hit = (
+                        roster_view["学号"].str.contains(roster_q, case=False, na=False)
+                        | roster_view["姓名"].str.contains(roster_q, case=False, na=False)
+                    )
+                    roster_view = roster_view[hit]
+                if roster_view.empty:
+                    st.markdown(
+                        '<div class="list-sub" style="margin:6px 0 0">'
+                        + tr("没有匹配的学生", "No matching students")
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                _rep_set = set(rep_ids(t_course))
+                for sid in roster_view["学号"].tolist():
+                    r_col1, r_col2 = st.columns([6, 1])
+                    with r_col1:
+                        _badge = (
+                            f'<span class="rep-badge">{tr("课代表", "Rep")}</span>'
+                            if sid in _rep_set
+                            else ""
+                        )
+                        st.markdown(
+                            f'<div class="list-sub" style="margin:6px 0 0">'
+                            f'{html.escape(roster_names.get(sid, "未署名"))}（{html.escape(sid)}）{_badge}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    with r_col2:
+                        if st.button(tr("移除", "Remove"), key=f"rm_student_{sid}"):
+                            # 只解除你在这门课与该学生的关系，其他任课教师与另一学科不受影响
+                            unbind_student(sid, t_course, tid_now)
+                            st.rerun()
+
+
+    # ---------- AI 通道状态与自检（未配置密钥时整块隐藏） ----------
+    if API_KEY:
+        with st.container(key="teacher_zone_ai", gap="medium"):
+            teacher_section_head(
+                "00",
+                tr("AI 通道", "AI channel"),
+                tr(
+                    "判分、掌握度、区分度与诊断始终由本地算法完成；这里只检查生成类功能所用的大模型是否连通。",
+                    "Grading, mastery, discrimination and diagnosis are computed locally; this block only "
+                    "checks whether the LLM used for text generation is reachable.",
+                ),
+            )
+            render_ai_channel_card()
+
+    # ---------- 智能备课 ----------
+    with st.container(key="teacher_zone_prep", gap="medium"):
+        teacher_section_head("01", "智能备课", "基于本地知识库片段，生成教学目标、重难点、导入案例与课堂互动问题。")
+
+        topic = st.text_input(
+            tr("备课主题", "Lesson topic"),
+            placeholder=tr("例：缺陷检测", "e.g. edge detection"),
+            key="lesson_topic",
+            label_visibility="collapsed",
+        )
+        if st.button(tr("生成教案", "Generate lesson plan")):
+            if topic:
+                with st.spinner(tr("AI 正在结合教材生成深度教案...", "AI is drafting an in-depth lesson plan from the material...")):
+                    relevant_chunks = [chunk for chunk in st.session_state.chunks if topic in chunk][:3]
+                    context = (
+                        "\n\n".join([f"【教材片段{i + 1}】：{chunk}" for i, chunk in enumerate(relevant_chunks)])
+                        if relevant_chunks
+                        else "本地未找到，请通用生成。"
+                    )
+                    prompt_teacher = (
+                        f"你是一位工科教授。请根据资料为“{topic}”写教案。"
+                        f"包含：教学目标、重难点、导入案例、课堂互动问题。\n资料：{context}"
+                    )
+                    lesson = api_chat(prompt_teacher, temperature=0.4, timeout=90, model=MODEL_STRONG)
+                    if lesson:
+                        st.markdown(lesson)
+                    else:
+                        notice(
+                            tr(
+                                "生成失败，请检查网络或密钥后重试。",
+                                "Generation failed — check your network or API key and try again.",
+                            ),
+                            "error",
+                        )
+            else:
+                notice(tr("请先输入备课主题。", "Enter a lesson topic first."), "warn")
+
+
+    # ---------- 布置随堂任务 ----------
+    with st.container(key="teacher_zone_tasks", gap="medium"):
+        teacher_section_head("02", "布置随堂任务", "先让 AI 生成题目草稿，确认无误后一键发布给本学科本班学生。")
+        _task_flash = st.session_state.pop("teacher_task_flash", None)
+        if _task_flash:
+            notice(_task_flash, "ok")
+
+        task_topic = st.text_input(
+            tr("任务主题 / 要求", "Task topic / requirements"),
+            placeholder=tr("例：关于 Canny 边缘检测的 2 道选择题", "e.g. two multiple-choice questions on Canny edge detection"),
+            label_visibility="collapsed",
+        )
+
+        if st.button(tr("让 AI 生成题目草稿", "Draft questions with AI")):
+            if task_topic:
+                with st.spinner(tr("AI 正在出题...", "AI is drafting questions...")):
+                    prompt_gen = (
+                        f"你是本课程（当前课程包）的授课教师。请针对主题：'{task_topic}'，"
+                        "生成具体的随堂练习题（包含题目和选项）。"
+                    )
+                    draft = api_chat(prompt_gen, temperature=0.7, timeout=90, model=MODEL_STRONG)
+                    if draft:
+                        st.session_state.task_draft = draft
+                        st.info(st.session_state.task_draft)
+                    else:
+                        notice(
+                            tr(
+                                "生成失败，请检查网络或密钥后重试。",
+                                "Generation failed — check your network or API key and try again.",
+                            ),
+                            "error",
+                        )
+            else:
+                notice(tr("请先输入任务主题。", "Enter a task topic first."), "warn")
+
+        if "task_draft" in st.session_state:
+            if st.button(tr("确认发布任务给全班", "Publish task to the class")):
+                try:
+                    assignments = load_assignments()
+
+                    new_task = {
+                        "topic": task_topic,
+                        "content": st.session_state.task_draft,
+                        "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        "课程包": t_course,
+                        "发布人工号": tid_now,
+                        "发布人姓名": str(st.session_state.get("teacher_name") or "").strip(),
+                    }
+                    assignments.append(new_task)
+                    register_teacher_name(tid_now, new_task["发布人姓名"])
+
+                    with open(ASSIGN_FILE, "w", encoding="utf-8") as f:
+                        json.dump(assignments, f, ensure_ascii=False, indent=2)
+
+                    notice(
+                        tr(
+                            "任务已成功发布，本学科学生刷新页面即可看到。",
+                            "Task published — students in this course will see it after refreshing.",
+                        ),
+                        "ok",
+                    )
+                    del st.session_state.task_draft
+                except Exception as e:
+                    notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
+
+        st.markdown(
+            '<div class="advice-meta" style="margin:10px 0 6px">'
+            + tr(
+                "没有 API Key 或想立刻演示？可以手写题目直接发布，也可以一键发布一道内置示例题。",
+                "No API key, or want to demo right away? Write the question yourself or publish a built-in sample task.",
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        with st.form(key="manual_task_form", clear_on_submit=True):
+            manual_q = st.text_area(
+                tr("手写题目", "Write a question"),
+                placeholder=tr(
+                    "直接粘贴或手写题目，确认后发布给本学科本班学生",
+                    "Paste or type a question, then publish it to your students in this course",
+                ),
+                height=120,
+                label_visibility="collapsed",
+            )
+            manual_publish = st.form_submit_button(
+                tr("直接发布手写题目", "Publish my question"), type="primary", width="stretch"
+            )
+        if manual_publish:
+            _content = str(manual_q or "").strip()
+            _topic = str(task_topic or "").strip() or locate_topic(_content, default="")
+            if not _content:
+                notice(tr("题目内容不能为空。", "The question cannot be empty."), "warn")
+            elif not _topic:
+                notice(
+                    tr(
+                        "请在上方「任务主题」里填写这道题对应的知识点，便于学情诊断归类。",
+                        "Fill in the knowledge point in 「Task topic」 above so analytics can classify it.",
+                    ),
+                    "warn",
+                )
+            else:
+                try:
+                    publish_task(_topic, _content, tid_now, str(st.session_state.get("teacher_name") or ""), t_course)
+                    notice(
+                        tr("任务已发布，学生端「我的任务」立即可见。", "Task published — students see it under Tasks."),
+                        "ok",
+                    )
+                except Exception as e:
+                    notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
+
+        if st.button(
+            tr("一键发布内置示例任务", "Publish the built-in sample task"),
+            key="demo_task_publish",
+            help=tr(
+                "从当前学科的内置题库取一道题直接发布，答辩现场无需输入任何内容。",
+                "Publishes one question from the built-in bank for the current course — nothing to type on stage.",
+            ),
+        ):
+            _sample = DEMO_TASK_BANK.get(t_course) or DEMO_TASK_BANK[DEFAULT_COURSE]
+            _sample_topic = _sample[0]
+            _sample_content = tr(_sample[1], _sample[2])
+            try:
+                publish_task(
+                    _sample_topic, _sample_content, tid_now, str(st.session_state.get("teacher_name") or ""), t_course
+                )
+                notice(
+                    tr(
+                        "示例任务已发布：切到学生端「我的任务」即可提交并看到即时批改。",
+                        "Sample task published — switch to the student Tasks page to submit and see instant grading.",
+                    ),
+                    "ok",
+                )
+            except Exception as e:
+                notice(tr(f"任务发布失败：{e}", f"Failed to publish the task: {e}"), "error")
+
+        # 只列本人（同工号 + 同学科）发布过的任务，避免跨学科、跨教师串台
+        my_tasks = [
+            t for t in load_assignments()
+            if task_course(t) == t_course and str(t.get("发布人工号") or "").strip() == tid_now
+        ]
+        if my_tasks:
+            with st.expander(
+                tr(
+                    f"我已发布的《{t_course}》任务：{len(my_tasks)} 条",
+                    f"Tasks I published for 《{t_course}》: {len(my_tasks)}",
+                )
+            ):
+                for t in reversed(my_tasks):
+                    sub_n, sub_total, sub_names = task_sub_stats(t, roster)
+                    rate = int(sub_n / sub_total * 100) if sub_total else 0
+                    _sub_set = {
+                        str(r.get("学号") or "")
+                        for r in load_submissions()
+                        if str(r.get("任务键") or "") == task_key(t)
+                    }
+                    _pending = [str(s) for s in roster if str(s) not in _sub_set]
+                    _pending_text = (
+                        tr("　· 未提交：", " | pending: ") + tr("、", ", ").join(_pending) if _pending else ""
+                    )
+                    st.markdown(
+                        f'<div class="advice-meta">'
+                        + tr(
+                            f'· {html.escape(str(t.get("topic") or "未命名任务"))}'
+                            f'（发布于 {html.escape(str(t.get("time") or ""))}）'
+                            f'　已提交 <b>{sub_n} / {sub_total}</b>（完成率 {rate}%）',
+                            f'· {html.escape(topic_label(str(t.get("topic") or "Untitled task")))}'
+                            f' (published {html.escape(str(t.get("time") or ""))})'
+                            f' | submitted <b>{sub_n} / {sub_total}</b> ({rate}% done)',
+                        )
+                        + f'<span style="color:#9aa3ad">{html.escape(_pending_text)}</span>'
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    if st.button(
+                        tr("撤销发布", "Withdraw"),
+                        key=f"unpub_{task_key(t)}",
+                        help=tr(
+                            "发错题时撤回：学生端刷新后不再显示这条任务；已产生的提交记录保留在学习日志里，不会删除。",
+                            "Withdraw a task published by mistake: students no longer see it after refreshing; "
+                            "submissions already made stay in the learning log.",
+                        ),
+                    ):
+                        _keep = [x for x in load_assignments() if task_key(x) != task_key(t)]
+                        try:
+                            with open(ASSIGN_FILE, "w", encoding="utf-8") as f:
+                                json.dump(_keep, f, ensure_ascii=False, indent=2)
+                        except Exception as e:
+                            notice(tr(f"撤销失败：{e}", f"Withdraw failed: {e}"), "error")
+                        else:
+                            st.session_state["teacher_task_flash"] = tr(
+                                f"已撤销任务「{t.get('topic') or '未命名任务'}」"
+                                f"（学生已提交 {sub_n} 份，记录保留在学习日志中）。",
+                                f"Withdrew task 「{topic_label(str(t.get('topic') or 'Untitled task'))}」"
+                                f" ({sub_n} submission(s) kept in the learning log).",
+                            )
+                            st.rerun()
+
+
+    # ---------- 多维度学情诊断 ----------
+    with st.container(key="teacher_zone_diag", gap="medium"):
+        teacher_section_head("03", "多维度学情诊断", "汇总实验、提问与测验数据，自动生成每位学生的个性化学习建议。")
+        _advice_flash = st.session_state.pop("advice_flash", None)
+        if _advice_flash:
+            notice(_advice_flash, "ok")
+        df = None
+        if os.path.exists(LOG_FILE):
+            try:
+                df = pd.read_csv(LOG_FILE, on_bad_lines="skip").reindex(columns=LOG_COLUMNS)
+                df["学号"] = df["学号"].fillna("").astype(str).str.strip()
+                pack_col = df["课程包"].fillna("").astype(str).str.strip()
+                df["课程包"] = pack_col.where(pack_col != "", DEFAULT_COURSE)
+                # 学科隔离：只统计「本学科 roster 内」的学生，且只看本学科课程包下的记录
+                df = df[df["学号"].isin(set(roster)) & (df["课程包"] == t_course)]
+            except Exception:
+                notice(
+                    tr(
+                        "读取数据表失败，可能是文件格式损坏。",
+                        "Failed to read the data table — the file may be corrupted.",
+                    ),
+                    "error",
+                )
+
+        if df is None or df.empty:
+            if not roster:
+                notice(
+                    tr(
+                        "你名下还没有学生：在上方输入学号添加，或让学生登录时填写你的工号。",
+                        "No students yet: add a student ID above, or ask students to enter your staff ID at sign-in.",
+                    )
+                )
+            else:
+                notice(
+                    tr(
+                        "暂无学生数据，请让学生端先进行几次提问、实验和测验。",
+                        "No student data yet — ask students to make a few questions, experiments or quizzes first.",
+                    )
+                )
+        else:
+            # 归一化学号与姓名，构造学生下拉列表
+            records = df.copy()
+            records["学号"] = records["学号"].fillna("").astype(str).str.strip()
+            records["姓名"] = records["姓名"].fillna("").astype(str).str.strip()
+            records = records[records["学号"] != ""]
+
+            if records.empty:
+                notice(
+                    tr(
+                        "暂无可用的学号记录，请让学生端重新登录并产生学习记录。",
+                        "No usable student-ID records — ask students to sign in again and generate learning records.",
+                    )
+                )
+            else:
+                pairs = records.groupby("学号")["姓名"].apply(
+                    lambda s: next((x for x in reversed(list(s)) if x), tr("未署名", "Unnamed"))
+                )
+                diag_q = str(
+                    st.text_input(
+                        tr("搜索学生", "Search students"),
+                        placeholder=tr("搜索学生姓名或学号", "Search by student name or ID"),
+                        key="diag_search",
+                        label_visibility="collapsed",
+                    )
+                    or ""
+                ).strip()
+                # 搜索只影响「查看范围」与明细表，统计卡仍按全量记录计算
+                shown_pairs = pairs
+                if diag_q:
+                    pair_frame = pd.DataFrame(
+                        {
+                            "学号": [str(sid) for sid in pairs.index],
+                            "姓名": [str(name) for name in pairs.values],
+                        }
+                    )
+                    hit = (
+                        pair_frame["学号"].str.contains(diag_q, case=False, na=False)
+                        | pair_frame["姓名"].str.contains(diag_q, case=False, na=False)
+                    )
+                    hit_sids = {str(sid) for sid in pair_frame.loc[hit, "学号"]}
+                    shown_pairs = pairs[[str(sid) in hit_sids for sid in pairs.index]]
+                overview_label = tr("班级总览", "Class overview")
+                scope_options = [overview_label] + [
+                    f"{name} · {sid}" for sid, name in shown_pairs.items()
+                ]
+                if st.session_state.get("teacher_scope") not in scope_options:
+                    st.session_state.teacher_scope = scope_options[0]
+                scope = st.selectbox(
+                    tr("查看范围", "Scope"),
+                    scope_options,
+                    key="teacher_scope",
+                    help=tr(
+                        "选择「班级总览」查看全班汇总，或选择具体学生只看他个人的记录。",
+                        "Pick Class overview for the whole class, or one student to see that student's records only.",
+                    ),
+                )
+
+                is_single = scope != overview_label
+                if is_single:
+                    sel_sid = scope.split(" · ")[-1].strip()
+                    cur = records[records["学号"] == sel_sid]
+                    sel_name = pairs.get(sel_sid, tr("未署名", "Unnamed"))
+                else:
+                    cur = records
+                    sel_name = ""
+
+                # 明细表按搜索词收窄；统计卡沿用上面的全量统计口径
+                if diag_q:
+                    keep_sids = {str(sid) for sid in shown_pairs.index}
+                    cur_show = cur[cur["学号"].isin(keep_sids)]
+                else:
+                    cur_show = cur
+
+                if diag_q and shown_pairs.empty:
+                    st.markdown(
+                        '<div class="list-sub" style="margin:2px 0 10px">'
+                        + tr("没有匹配的学生，请调整搜索关键词。", "No matching students — adjust your keywords.")
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                asks = int((cur["交互类型"] == "提问答疑").sum())
+                exps = int((cur["交互类型"].isin(["图像实验", "算法实验"])).sum())
+                blocks = int((cur["交互类型"] == "代答拦截").sum())
+                verifies = cur[cur["交互类型"] == "理解验证"]
+                fails = int(verifies["评测结果"].eq("未通过").sum())
+                wins = int(verifies["评测结果"].eq("通过").sum())
+                quiz = cur[cur["交互类型"].isin(["完成作业", "理解验证"])]
+                judged = quiz[quiz["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+                accuracy = (
+                    round(judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
+                    if len(judged)
+                    else 0.0
+                )
+
+                if is_single:
+                    st.markdown(
+                        '<div class="list-sub" style="margin:2px 0 10px">'
+                        + tr(
+                            f"当前查看：{html.escape(sel_name)} · 学号 {html.escape(sel_sid)}"
+                            f"　（仅统计该生的学习记录）",
+                            f"Viewing: {html.escape(sel_name)} · ID {html.escape(sel_sid)}"
+                            " (this student's records only)",
+                        )
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        f'<div class="stat-grid">'
+                        f'<div class="stat-card"><div class="stat-label">{tr("提问次数", "Questions")}</div>'
+                        f'<div class="stat-value">{asks}</div>'
+                        f'<div class="stat-note">{tr("次提问", "questions")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("实验操作", "Experiments")}</div>'
+                        f'<div class="stat-value">{exps}</div>'
+                        f'<div class="stat-note">{tr("次实验", "experiments")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("测验正确率", "Quiz accuracy")}</div>'
+                        f'<div class="stat-value">{accuracy}%</div>'
+                        f'<div class="stat-note">{tr("次作答", "answers")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("理解验证", "Verification")}</div>'
+                        f'<div class="stat-value">{wins} / {wins + fails}</div>'
+                        f'<div class="stat-note">{tr("次通过", "passed")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
+                        f'<div class="stat-value">{len(cur)}</div>'
+                        f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown(
+                        f'<div class="stat-grid">'
+                        f'<div class="stat-card"><div class="stat-label">{tr("学习记录", "Records")}</div>'
+                        f'<div class="stat-value">{len(cur)}</div>'
+                        f'<div class="stat-note">{tr("条日志", "log rows")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("参与学生", "Active students")}</div>'
+                        f'<div class="stat-value">{cur["学号"].nunique()}</div>'
+                        f'<div class="stat-note">{tr("名学生", "students")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("提问次数", "Questions")}</div>'
+                        f'<div class="stat-value">{asks}</div>'
+                        f'<div class="stat-note">{tr("次提问", "questions")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("实验操作", "Experiments")}</div>'
+                        f'<div class="stat-value">{exps}</div>'
+                        f'<div class="stat-note">{tr("次实验", "experiments")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("测验正确率", "Quiz accuracy")}</div>'
+                        f'<div class="stat-value">{accuracy}%</div>'
+                        f'<div class="stat-note">{tr("次作答", "answers")}</div></div>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                # 五步卡点统计：前三步按提问次数计，理解验证按作答数计，反馈补救按未通过数计
+                stage_pairs = [
+                    (tr("知识定位", "Locate"), asks),
+                    (tr("认知诊断", "Diagnose"), asks),
+                    (tr("递进提问", "Question"), asks),
+                    (tr("理解验证", "Verify"), int(len(verifies))),
+                    (tr("反馈补救", "Remedy"), fails),
+                    (tr("代答拦截", "Answer blocking"), blocks),
+                ]
+                st.markdown(
+                    '<div class="lab-block-title">'
+                    + tr("五步递进式导学卡点", "Five-step guided-cycle checkpoints")
+                    + '</div>'
+                    '<div class="stage-mini">'
+                    + "".join(
+                        f'<div class="stage-mini-item"><div class="stage-mini-name">{name}</div>'
+                        f'<div class="stage-mini-value">{value}</div></div>'
+                        for name, value in stage_pairs
+                    )
+                    + "</div>"
+                    '<div class="advice-meta" style="margin-top:2px">'
+                    + tr(
+                        "计数口径：前三步按提问次数，理解验证按作答次数，反馈补救按未通过次数。",
+                        "Counting: the first three steps by questions asked, verification by attempts, and "
+                        "remediation by failed attempts.",
                     )
                     + "</div>",
                     unsafe_allow_html=True,
                 )
 
-                def _card_key(item):
-                    _sid_k, _g = item
-                    _judged = _g[_g["交互类型"].isin(["完成作业", "理解验证"])]
-                    _judged = _judged[_judged["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
-                    _acc_k = (
-                        _judged["评测结果"].isin(["正确", "通过"]).mean() * 100 if len(_judged) else -1
+                if blocks:
+                    block_rows = cur[cur["交互类型"] == "代答拦截"].copy()
+                    block_rows["知识点"] = (
+                        block_rows["提问/主题"].fillna("").astype(str).apply(lambda t: locate_topic(t, default=""))
                     )
-                    _act_k = int((_g["交互类型"].isin(["图像实验", "算法实验"])).sum()) + int(
-                        (_g["交互类型"] == "提问答疑").sum()
-                    )
-                    return {
-                        "acc_asc": _acc_k,
-                        "acc_desc": -_acc_k,
-                        "act": -_act_k,
-                        "sid": str(_sid_k),
-                    }[_sort_mode]
+                    dist = block_rows[block_rows["知识点"] != ""]["知识点"].value_counts()
+                    if len(dist):
+                        st.markdown(
+                            '<div class="lab-block-title">'
+                            + tr("代答拦截分布（按知识点）", "Answer-blocking events by knowledge point")
+                            + '</div>'
+                            '<div class="advice-meta">'
+                            + tr(
+                                '学生直接索要答案时被拦下的次数分布，用于判断哪些知识点最容易被"跳过思考"。',
+                                "How often students were stopped while asking for the answer outright — shows which "
+                                "knowledge points get skipped most.",
+                            )
+                            + "</div>",
+                            unsafe_allow_html=True,
+                        )
+                        if len(dist) > 1:
+                            st.bar_chart(dist, horizontal=True)
+                        else:
+                            st.markdown(
+                                '<div class="advice-meta">'
+                                + tr(
+                                    f"目前拦截只集中在「{html.escape(topic_label(str(dist.index[0])))}」一个知识点，共 "
+                                    f"{int(dist.iloc[0])} 次；等拦截分散到多个知识点后，这里会换成分布条形图。",
+                                    f"So far every block sits on a single knowledge point — "
+                                    f"{html.escape(topic_label(str(dist.index[0])))} ({int(dist.iloc[0])} times). "
+                                    "The distribution chart appears once more knowledge points are involved.",
+                                )
+                                + "</div>",
+                                unsafe_allow_html=True,
+                            )
 
-                _card_items = sorted(cur.groupby("学号"), key=_card_key)
-                if _card_q:
-                    _card_items = [
-                        (_s, _g)
-                        for _s, _g in _card_items
-                        if _card_q in str(pairs.get(str(_s).strip(), ""))
-                        or _card_q in str(_s)
-                        or _card_q in "、".join(topic_label(str(w)) for w in weak_points(_g))
-                    ]
+                lv = question_level_stats(cur)
+                if lv["total"]:
                     st.markdown(
-                        '<div class="advice-meta" style="margin:2px 0 8px">'
-                        + tr(f"匹配 {len(_card_items)} 人", f"{len(_card_items)} students matched")
+                        '<div class="lab-block-title">'
+                        + tr("提问层级升级（拦截后重问）", "Question-level upgrade after a block")
+                        + '</div>'
+                        '<div class="advice-meta">'
+                        + tr(
+                            "每句提问按认知层级本地分级：记忆 → 理解 → 应用 → 分析。被拦下后重新提问、层级是否上移，"
+                            "是这套系统能拿出来的育人证据；分级规则固定在代码里，不经过大模型，可逐条复核。",
+                            "Every question is graded locally by cognitive level: recall → understand → apply → analyze. "
+                            "Whether the re-asked question moves up is the teaching evidence this system can show, and "
+                            "the rules are fixed in code rather than routed through an LLM.",
+                        )
                         + "</div>",
                         unsafe_allow_html=True,
                     )
-                for sid_val, group in _card_items:
-                    sid_text = str(sid_val).strip()
-                    if not sid_text:
-                        continue
-                    name = pairs.get(sid_text, tr("未署名", "Unnamed"))
-                    g_asks = int((group["交互类型"] == "提问答疑").sum())
-                    g_exps = int((group["交互类型"].isin(["图像实验", "算法实验"])).sum())
-                    g_ver = group[group["交互类型"] == "理解验证"]
-                    g_q = group[group["交互类型"].isin(["完成作业", "理解验证"])]
-                    g_judged = g_q[g_q["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
-                    g_acc = (
-                        round(g_judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
-                        if len(g_judged)
-                        else None
+                    _lv_total = lv["total"]
+                    _lv_reask = lv["reask"]
+                    _lv_up = lv["upgraded"]
+                    _lv_up_rate = (_lv_up / _lv_reask * 100) if _lv_reask else 0
+                    _lv_high_rate = lv["high"] / _lv_total * 100
+                    _lv_up_note = tr(
+                        f"其中 {_lv_up} 次层级上移（{_lv_up_rate:.0f}%）",
+                        f"{_lv_up} moved up ({_lv_up_rate:.0f}%)",
                     )
-                    g_weak = weak_points(group)
-                    g_tags = "".join(f'<span class="tag">{html.escape(topic_label(str(w)))}</span>' for w in g_weak)
-                    if not g_tags:
-                        g_tags = f'<span class="tag tag-ok">{tr("暂无明显薄弱点", "No clear weak point yet")}</span>'
-                    tip_html = "".join(
-                        f"<li>{html.escape(t)}</li>" for t in build_student_advice(group)
+                    st.markdown(
+                        f'<div class="stat-grid">'
+                        f'<div class="stat-card"><div class="stat-label">{tr("提问总数", "Questions")}</div>'
+                        f'<div class="stat-value">{_lv_total}</div>'
+                        f'<div class="stat-note">{tr("次（含被拦截）", "incl. blocked")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("拦截后重问", "Re-asked after block")}</div>'
+                        f'<div class="stat-value">{_lv_reask}</div>'
+                        f'<div class="stat-note">{_lv_up_note}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">{tr("高阶提问占比", "Higher-order share")}</div>'
+                        f'<div class="stat-value">{_lv_high_rate:.0f}%</div>'
+                        f'<div class="stat-note">{tr("应用 + 分析", "apply + analyze")}</div></div>'
+                        f"</div>",
+                        unsafe_allow_html=True,
                     )
-                    acc_text = f"{g_acc}%" if g_acc is not None else tr("暂无", "n/a")
-                    _g_tips = build_student_advice(group)
-                    _weak_txt = "、".join(topic_label(str(w)) for w in g_weak) or tr(
-                        "暂无明显薄弱点", "no clear weak point"
+                    _lv_labels = [tr(zh, en) for zh, en in Q_LEVEL_LABELS]
+                    st.bar_chart(pd.Series(lv["counts"], index=_lv_labels), horizontal=True)
+
+                pred_rows = cur[cur["交互类型"] == "参数预测"]
+                if len(pred_rows):
+                    pred_hit = int((pred_rows["评测结果"] == "一致").sum())
+                    pred_total = len(pred_rows)
+                    st.markdown(
+                        f'<div class="stat-grid">'
+                        f'<div class="stat-card"><div class="stat-label">'
+                        f'{tr("实验台预测记录", "Lab predictions")}</div>'
+                        f'<div class="stat-value">{pred_total}</div>'
+                        f'<div class="stat-note">{tr("运行前先写预期的次数", "predictions written before running")}</div></div>'
+                        f'<div class="stat-card"><div class="stat-label">'
+                        f'{tr("预测与实际一致", "Prediction matched result")}</div>'
+                        f'<div class="stat-value">{pred_hit}</div>'
+                        f'<div class="stat-note">'
+                        f'{tr(f"一致率 {pred_hit / pred_total * 100:.0f}%", f"match rate {pred_hit / pred_total * 100:.0f}%")}'
+                        f'</div></div>'
+                        f"</div>",
+                        unsafe_allow_html=True,
                     )
-                    with st.expander(
-                        tr(
-                            f"{name}（{sid_text}）· 正确率 {acc_text} · 提问 {g_asks} · 实验 {g_exps} · 卡点 {_weak_txt}",
-                            f"{name} ({sid_text}) · accuracy {acc_text} · {g_asks} questions · "
-                            f"{g_exps} experiments · blocker {_weak_txt}",
-                        ),
-                        expanded=False,
-                    ):
-                        st.markdown(
-                            f'<div class="advice-card">'
-                            f'<div class="advice-name">{html.escape(name)}'
-                            f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
-                            + tr(f" · 学号 {html.escape(sid_text)}", f" · ID {html.escape(sid_text)}")
-                            + f'</span></div>'
-                            f'<div class="advice-meta">'
-                            + tr(
-                                f"提问 {g_asks} 次 · 实验 {g_exps} 次 · 测验正确率 {acc_text} · "
-                                f"理解验证 {len(g_ver)} 次",
-                                f"{g_asks} questions · {g_exps} experiments · accuracy {acc_text} · "
-                                f"{len(g_ver)} verifications",
+
+                if cur_show.empty:
+                    st.markdown(
+                        '<div class="list-sub" style="margin:14px 0 8px">'
+                        + tr("没有匹配的学习记录", "No matching learning records")
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown(
+                        f'<div class="list-sub" style="margin:14px 0 8px">'
+                        + tr(
+                            f"最近 {min(len(cur_show), 8)} 条学习记录",
+                            f"Latest {min(len(cur_show), 8)} records",
+                        )
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+                    show = cur_show.tail(8).copy()
+                    keep_cols = ["时间", "姓名", "交互类型", "提问/主题", "评测结果"]
+                    show = show[[c for c in keep_cols if c in show.columns]]
+                    for col in ("时间", "评测结果"):
+                        if col in show.columns:
+                            show[col] = show[col].fillna("—").astype(str)
+                    # 英文界面只重命名展示副本，内部列名与导出逻辑不变
+                    if lang() == "en":
+                        for col in ("交互类型", "评测结果"):
+                            if col in show.columns:
+                                show[col] = show[col].map(log_value_en)
+                        show = show.rename(columns={c: LOG_COLUMNS_EN.get(c, c) for c in show.columns})
+                    st.dataframe(
+                        show,
+                        hide_index=True,
+                        width="stretch",
+                        height=min(340, 44 + 35 * len(show)),
+                        column_config={
+                            tr(zh_col, LOG_COLUMNS_EN[zh_col]): st.column_config.TextColumn(
+                                tr(zh_col, LOG_COLUMNS_EN[zh_col]), width=width
                             )
-                            + f'</div>'
-                            f'<div style="margin-bottom:10px">{g_tags}</div>'
-                            f'<ul class="advice-list">{tip_html}</ul>'
-                            f"</div>",
+                            for zh_col, width in (
+                                ("时间", "medium"),
+                                ("姓名", "small"),
+                                ("交互类型", "small"),
+                                ("提问/主题", "medium"),
+                                ("评测结果", "small"),
+                            )
+                        },
+                    )
+                    _result_col = "评测结果" if "评测结果" in show.columns else "Result"
+                    if "—" in set(show[_result_col].astype(str)):
+                        st.caption(
+                            tr(
+                                "「—」表示该行是实验操作记录，本身不需要判定。",
+                                "A dash marks an experiment run, which needs no grading.",
+                            )
+                        )
+
+                # 错题知识点
+                weak = weak_points(cur)
+                bad = cur[cur["评测结果"].isin(["错误", "未通过"])]
+                tags = "".join(f'<span class="tag">{html.escape(topic_label(str(w)))}</span>' for w in weak)
+                if not tags:
+                    tags = f'<span class="tag tag-ok">{tr("暂无明显薄弱点", "No clear weak point yet")}</span>'
+                bad_lines = "".join(
+                    f'<div class="advice-meta">· {html.escape(topic_label(str(topic))[:46])}'
+                    f'（{html.escape(log_value_en(str(result)))}）</div>'
+                    for topic, result in zip(bad["提问/主题"].tail(5), bad["评测结果"].tail(5))
+                )
+                if not bad_lines:
+                    bad_lines = (
+                        f'<div class="advice-meta">{tr("暂无错题记录，继续保持。", "No wrong answers recorded — keep it up.")}</div>'
+                    )
+                st.markdown(
+                    '<div class="lab-block-title">'
+                    + tr("错题知识点", "Knowledge points behind mistakes")
+                    + '</div>'
+                    f'<div style="margin-bottom:8px">{tags}</div>'
+                    f"{bad_lines}",
+                    unsafe_allow_html=True,
+                )
+
+                render_radar(
+                    radar_scores(cur),
+                    tr(
+                        f"{sel_name} 个人掌握度雷达图",
+                        f"{sel_name} · personal mastery radar",
+                    )
+                    if is_single
+                    else tr("班级知识点掌握度雷达图", "Class knowledge-point mastery radar"),
+                )
+
+                render_plkt_panel(cur)
+
+                if not is_single:
+                    # 多学生对比：选 2–3 人叠加雷达，答辩时一眼看出差距集中在哪一维
+                    _cmp_pool = sorted({str(s).strip() for s in cur["学号"] if str(s).strip()})
+                    if len(_cmp_pool) >= 2:
+                        _cmp_sel = st.multiselect(
+                            tr("雷达对比：选择 2–3 名学生", "Radar comparison: pick 2–3 students"),
+                            _cmp_pool,
+                            format_func=lambda s: (
+                                f"{pairs.get(str(s), str(s))}（{s}）"
+                                if lang() == "zh"
+                                else f"{pairs.get(str(s), str(s))} ({s})"
+                            ),
+                            max_selections=3,
+                            key="radar_compare_sel",
+                            placeholder=tr("选择 2–3 名学生后自动生成对比图", "Pick 2–3 students to compare"),
+                            help=tr(
+                                "掌握度为本地估算（0–100），用于课堂快速对比，不依赖接口。",
+                                "Mastery is estimated locally (0–100) for quick classroom comparison, no API needed.",
+                            ),
+                        )
+                        if len(_cmp_sel) >= 2:
+                            render_radar_compare(
+                                [
+                                    (
+                                        pairs.get(str(s), str(s)),
+                                        radar_scores(cur[cur["学号"].astype(str).str.strip() == str(s)]),
+                                    )
+                                    for s in _cmp_sel
+                                ],
+                                tr("学生知识点掌握度对比", "Mastery comparison across students"),
+                            )
+
+                st.markdown(
+                    '<div class="lab-block-title">'
+                    + tr("个性化学习建议", "Personalised learning advice")
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
+
+                if is_single:
+                    tips = build_student_advice(cur)
+                    tip_html = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
+                    acc_text = f"{accuracy}%"
+                    st.markdown(
+                        f'<div class="advice-card">'
+                        f'<div class="advice-name">{html.escape(sel_name)}'
+                        f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
+                        + tr(f" · 学号 {html.escape(sel_sid)}", f" · ID {html.escape(sel_sid)}")
+                        + f'</span></div>'
+                        f'<div class="advice-meta">'
+                        + tr(
+                            f"提问 {asks} 次 · 实验 {exps} 次 · 测验正确率 {acc_text} · 反馈补救 {fails} 次",
+                            f"{asks} questions · {exps} experiments · accuracy {acc_text} · "
+                            f"{fails} remediation rounds",
+                        )
+                        + f'</div>'
+                        f'<div style="margin-bottom:10px">{tags}</div>'
+                        f'<ul class="advice-list">{tip_html}</ul>'
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+                    with st.expander(tr("给该生发送学习建议", "Send this student advice"), expanded=False):
+                        render_send_advice(sel_sid, sel_name, t_course, template="\n".join(tips))
+                else:
+                    # 学生卡片排序：默认按正确率从低到高，方便一眼找出最需要关注的人
+                    _sort_labels = {
+                        tr("正确率从低到高（优先关注）", "Accuracy: low to high (watch first)"): "acc_asc",
+                        tr("正确率从高到低", "Accuracy: high to low"): "acc_desc",
+                        tr("参与度从高到低", "Engagement: high to low"): "act",
+                        tr("按学号", "By student ID"): "sid",
+                    }
+                    _sort_mode = _sort_labels[
+                        st.selectbox(
+                            tr("学生卡片排序", "Sort student cards"),
+                            list(_sort_labels.keys()),
+                            key="card_sort",
+                            label_visibility="collapsed",
+                        )
+                    ]
+                    _card_q = str(
+                        st.text_input(
+                            tr("搜索学生", "Search students"),
+                            placeholder=tr(
+                                "搜索姓名、学号或卡点知识点，支持部分匹配",
+                                "Search by name, student ID or weak topic (partial match)",
+                            ),
+                            key="card_search",
+                            label_visibility="collapsed",
+                        )
+                        or ""
+                    ).strip()
+                    st.markdown(
+                        '<div class="advice-meta" style="margin:2px 0 8px">'
+                        + tr(
+                            "学生卡片默认收起：名单再长也只占一行，点开谁就看谁，展开后可直接给他发学习建议。",
+                            "Student cards are collapsed by default: even a long roster stays one line each — open "
+                            "one to read the advice and send a message.",
+                        )
+                        + "</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    def _card_key(item):
+                        _sid_k, _g = item
+                        _judged = _g[_g["交互类型"].isin(["完成作业", "理解验证"])]
+                        _judged = _judged[_judged["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+                        _acc_k = (
+                            _judged["评测结果"].isin(["正确", "通过"]).mean() * 100 if len(_judged) else -1
+                        )
+                        _act_k = int((_g["交互类型"].isin(["图像实验", "算法实验"])).sum()) + int(
+                            (_g["交互类型"] == "提问答疑").sum()
+                        )
+                        return {
+                            "acc_asc": _acc_k,
+                            "acc_desc": -_acc_k,
+                            "act": -_act_k,
+                            "sid": str(_sid_k),
+                        }[_sort_mode]
+
+                    _card_items = sorted(cur.groupby("学号"), key=_card_key)
+                    if _card_q:
+                        _card_items = [
+                            (_s, _g)
+                            for _s, _g in _card_items
+                            if _card_q in str(pairs.get(str(_s).strip(), ""))
+                            or _card_q in str(_s)
+                            or _card_q in "、".join(topic_label(str(w)) for w in weak_points(_g))
+                        ]
+                        st.markdown(
+                            '<div class="advice-meta" style="margin:2px 0 8px">'
+                            + tr(f"匹配 {len(_card_items)} 人", f"{len(_card_items)} students matched")
+                            + "</div>",
                             unsafe_allow_html=True,
                         )
-                        render_send_advice(sid_text, name, t_course, template="\n".join(_g_tips))
+                    for sid_val, group in _card_items:
+                        sid_text = str(sid_val).strip()
+                        if not sid_text:
+                            continue
+                        name = pairs.get(sid_text, tr("未署名", "Unnamed"))
+                        g_asks = int((group["交互类型"] == "提问答疑").sum())
+                        g_exps = int((group["交互类型"].isin(["图像实验", "算法实验"])).sum())
+                        g_ver = group[group["交互类型"] == "理解验证"]
+                        g_q = group[group["交互类型"].isin(["完成作业", "理解验证"])]
+                        g_judged = g_q[g_q["评测结果"].isin(["正确", "通过", "错误", "未通过"])]
+                        g_acc = (
+                            round(g_judged["评测结果"].isin(["正确", "通过"]).mean() * 100, 1)
+                            if len(g_judged)
+                            else None
+                        )
+                        g_weak = weak_points(group)
+                        g_tags = "".join(f'<span class="tag">{html.escape(topic_label(str(w)))}</span>' for w in g_weak)
+                        if not g_tags:
+                            g_tags = f'<span class="tag tag-ok">{tr("暂无明显薄弱点", "No clear weak point yet")}</span>'
+                        tip_html = "".join(
+                            f"<li>{html.escape(t)}</li>" for t in build_student_advice(group)
+                        )
+                        acc_text = f"{g_acc}%" if g_acc is not None else tr("暂无", "n/a")
+                        _g_tips = build_student_advice(group)
+                        _weak_txt = "、".join(topic_label(str(w)) for w in g_weak) or tr(
+                            "暂无明显薄弱点", "no clear weak point"
+                        )
+                        with st.expander(
+                            tr(
+                                f"{name}（{sid_text}）· 正确率 {acc_text} · 提问 {g_asks} · 实验 {g_exps} · 卡点 {_weak_txt}",
+                                f"{name} ({sid_text}) · accuracy {acc_text} · {g_asks} questions · "
+                                f"{g_exps} experiments · blocker {_weak_txt}",
+                            ),
+                            expanded=False,
+                        ):
+                            st.markdown(
+                                f'<div class="advice-card">'
+                                f'<div class="advice-name">{html.escape(name)}'
+                                f'<span style="font-size:12px;color:#8b929d;font-weight:400">'
+                                + tr(f" · 学号 {html.escape(sid_text)}", f" · ID {html.escape(sid_text)}")
+                                + f'</span></div>'
+                                f'<div class="advice-meta">'
+                                + tr(
+                                    f"提问 {g_asks} 次 · 实验 {g_exps} 次 · 测验正确率 {acc_text} · "
+                                    f"理解验证 {len(g_ver)} 次",
+                                    f"{g_asks} questions · {g_exps} experiments · accuracy {acc_text} · "
+                                    f"{len(g_ver)} verifications",
+                                )
+                                + f'</div>'
+                                f'<div style="margin-bottom:10px">{g_tags}</div>'
+                                f'<ul class="advice-list">{tip_html}</ul>'
+                                f"</div>",
+                                unsafe_allow_html=True,
+                            )
+                            render_send_advice(sid_text, name, t_course, template="\n".join(_g_tips))
 
     render_concept_observations(roster, t_course)
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
     # ---------- 学业帮扶联动 ----------
-    render_support(df)
+    with st.container(key="teacher_zone_support", gap="medium"):
+        render_support(df)
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
     # ---------- 课程包与知识点抽取 ----------
-    render_pack_manager()
+    with st.container(key="teacher_zone_pack", gap="medium"):
+        render_pack_manager()
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
     # ---------- 课堂洞察看板 ----------
-    render_insight_board(roster, t_course)
+    with st.container(key="teacher_zone_insight", gap="medium"):
+        render_insight_board(roster, t_course)
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
     # ---------- 多智能体协同决策（CAPA） ----------
-    render_mas_board(roster, t_course)
+    with st.container(key="teacher_zone_mas", gap="medium"):
+        render_mas_board(roster, t_course)
 
-    st.markdown('<hr class="hairline">', unsafe_allow_html=True)
 
     # ---------- 学生建议（实名 / 匿名） ----------
-    render_suggestions_board(roster, t_course)
+    with st.container(key="teacher_zone_suggestions", gap="medium"):
+        render_suggestions_board(roster, t_course)
 
 # 侧栏已在“7. 学生端”“8. 教师端”入口处即时渲染（render_student_sidebar / render_teacher_sidebar），
 # 因此停留在对话、实验台或任务页时都不会因 st.stop() 而消失。
