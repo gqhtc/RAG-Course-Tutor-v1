@@ -30170,6 +30170,17 @@ if st.session_state.view == "student":
             else:
                 _sid_now = str(st.session_state.get("student_id", "")).strip()
                 subs = my_submissions(_sid_now)
+
+                # 未提交的排在前面；同一状态内按发布时间从新到旧，和说明书口径一致
+                def _task_ts(t):
+                    try:
+                        return datetime.datetime.strptime(
+                            str(t.get("time", "")), "%Y-%m-%d %H:%M"
+                        ).timestamp()
+                    except Exception:
+                        return 0.0
+
+                tasks.sort(key=lambda t: (task_key(t) in subs, -_task_ts(t)))
                 pending = [t for t in tasks if task_key(t) not in subs]
                 if pending:
                     notice(
